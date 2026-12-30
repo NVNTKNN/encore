@@ -296,6 +296,10 @@ type photo struct {
 	w, h int
 	pix  []uint32 // column by column
 	full []uint32 // the same in colour, on screens without it
+
+	side  []uint32 // of a box, column by column from the front to the back
+	sideW int
+	cut   []int // how far down each column begins, where corners are round
 }
 
 func (a *album) picture() *image.RGBA {

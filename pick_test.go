@@ -119,29 +119,29 @@ func TestTextFits(t *testing.T) {
 	const room = W - 2*margin
 	shrunk := 0
 	for _, g := range p.games {
-		title := wrap(face(large), g.title, 466)
-		if len(title) > 3 || widest(face(large), title) > 466 {
+		const wide = cardWide
+		size, title := cardTitle(g.title, wide)
+		if size < 54 {
 			shrunk++
-			title = wrap(face(medium), g.title, 466)
-			if len(title) > 3 || widest(face(medium), title) > 466 {
-				t.Errorf("start screen: %q does not fit", g.title)
-			}
+		}
+		if size < 30 || len(title) > 3 || widest(boldly(size), title) > wide || len(wrap(finely(25), g.hook, wide)) > 5 {
+			t.Errorf("start screen: %q does not fit", g.title)
 		}
 	}
 	t.Log(shrunk, "of 104 start screen titles need the smaller size")
 	shelves, total, cut := loadShelves(p.games), 0, map[string]bool{}
 	shrunk = 0
 	for i, s := range shelves {
-		if i > 0 && i < len(shelves)-1 && measure(small, "[Up] "+shelves[i-1].name+"  [Down] "+shelves[i+1].name) > room {
+		if i > 0 && i < len(shelves)-1 && width(plainly(20), shelves[i-1].name+shelves[i+1].name) > room-70 {
 			t.Errorf("names around %q overlap", s.name)
 		}
 		for _, g := range s.games {
 			total++
-			if measure(large, g.title) > room-30 {
+			if width(boldly(40), g.title) > room-60 {
 				shrunk++
 			}
 			size, title := fitLine(g.title)
-			if measure(size, title) > room-30 || len(title) < 10 && title != g.title {
+			if width(boldly(size), title) > room-60 || len(title) < 10 && title != g.title {
 				t.Errorf("shelf: %q does not fit", title)
 			}
 			if title != g.title {
@@ -656,6 +656,7 @@ func TestStatusStaysInItsCorner(t *testing.T) {
 		for _, draw := range []func(*image.RGBA){
 			func(i *image.RGBA) { softStatus(i, st, inkSoft) },
 			func(i *image.RGBA) { greenStatus(i, st, face(small)) },
+			func(i *image.RGBA) { charge(i, st) },
 		} {
 			img := image.NewRGBA(image.Rect(0, 0, W, 104))
 			draw(img)

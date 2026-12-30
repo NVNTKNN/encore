@@ -84,7 +84,7 @@ func TestTimelineTravels(t *testing.T) {
 	if turns != 2 || l.era != flat || l.move(1) || !l.move(-1) || l.cur().title != "Contra III: The Alien Wars" {
 		t.Fatal("covers do not lead from screen to screen:", turns, l.era, l.cur().title)
 	}
-	if !l.goTo("Atari 2600 (A2600)/Pitfall! (USA).a26") || year() != 1982 || l.goTo("nothing") {
+	if !l.goTo(at("Atari 2600 (A2600)", "Pitfall! (Europe).a26")) || year() != 1982 || l.goTo(at("Atari 2600 (A2600)", "Nothing.a26")) {
 		t.Fatal("goTo")
 	}
 }
@@ -175,5 +175,22 @@ func TestColourComesWhenResting(t *testing.T) {
 	}
 	if math.Abs(l.warm-1) > 0 || l.warmOf != 1 {
 		t.Fatal("the next one does not get its colour")
+	}
+}
+
+func TestShelfOfAGame(t *testing.T) {
+	racer, other := at("Game Boy (GB)", "Racer (USA).gb"), at("Game Boy (GB)", "Other.gb")
+	racer.genre = "Racing"
+	b := &browser{art: newCovers(loadCover), shelves: []shelf{{name: "Recent", games: []game{other, racer}}, {name: "Racing", games: []game{racer}},
+		{name: racer.system(), games: []game{other, at("Game Boy (GB)", "Racer (Europe).gb")}}, {name: "Else", games: []game{at("X (X)", "X.x")}}}}
+	b.sel = make([]int, len(b.shelves))
+	for _, c := range []struct {
+		from, at, sel int
+		g             game
+	}{{3, 1, 0, racer}, {0, 0, 1, racer}, {3, 2, 0, other}, {2, 2, 1, racer}, {1, 1, 0, at("Y (Y)", "Unknown.y")}} {
+		b.at = c.from
+		if b.find(c.g); b.at != c.at || b.sel[b.at] != c.sel {
+			t.Errorf("%s from shelf %d: shelf %d, place %d", c.g.title, c.from, b.at, b.sel[b.at])
+		}
 	}
 }

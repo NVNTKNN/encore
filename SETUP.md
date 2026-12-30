@@ -125,11 +125,11 @@ From inside Encore, NextUI is always there: press the **TrimUI** button, then ch
 | **Left / Right** | another game | albums; on the tape deck, 5 seconds back or on |
 | **L2 / R2** | genre or system | shuffle / loop: all, this song, off; in podcasts, L2 adds shows |
 | **L1 / R1** | jump, in the covers | previous / next album |
-| **Up / Down** | | previous / next song; in a list, move |
-| **Start** | browse the covers | play or pause |
-| **Select** | | the tape deck |
+| **Up / Down** | another shelf, or another year | previous / next song; in a list, move |
+| **Start** | the shelves, and back | play or pause |
+| **Select** | a suggestion, the shelves, the years | the tape deck |
 | **X** | | shuffle everything; in podcasts, look for new episodes |
-| **Y** | | from albums to podcasts and back |
+| **Y** | the years | from albums to podcasts and back |
 | **TrimUI** | menu | menu |
 
 ## Updating later

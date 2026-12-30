@@ -2,7 +2,6 @@
 package main
 
 import (
-	"bufio"
 	_ "embed"
 	"encoding/binary"
 	"encoding/json"
@@ -384,73 +383,6 @@ func hints(img *image.RGBA, y int, hs [][2]string) {
 // cursor is the block after a title.
 func cursor(img *image.RGBA, x, y int, size float64) {
 	draw.Draw(img, image.Rect(x+8, y-int(size*0.72), x+8+int(size*0.5), y+4), image.NewUniform(green), image.Point{}, draw.Src)
-}
-
-func render(g game, reason, genre string, st status) *image.RGBA {
-	img := image.NewRGBA(image.Rect(0, 0, W, H))
-	draw.Draw(img, img.Bounds(), image.NewUniform(black), image.Point{}, draw.Src)
-
-	var pic *image.RGBA
-	if f, err := os.Open(g.art()); err == nil {
-		art, err := png.Decode(bufio.NewReader(f))
-		f.Close()
-		if err == nil {
-			const bx, by, bw, bh = margin + 8, 112, 376, 528
-			aw, ah := art.Bounds().Dx(), art.Bounds().Dy()
-			w, h := bw, ah*bw/aw
-			if h > bh {
-				w, h = aw*bh/ah, bh
-			}
-			r := image.Rect(0, 0, w, h).Add(image.Pt(bx+(bw-w)/2, by+(bh-h)/2))
-			pic = image.NewRGBA(r)
-			draw.ApproxBiLinear.Scale(pic, r, art, art.Bounds(), draw.Over, nil)
-			box(img, r.Inset(-8), dim)
-		}
-	}
-
-	if genre == "" {
-		header(img, "encore:~$ play --", "surprise-me", "", st)
-	} else {
-		header(img, "encore:~$ play --genre ", strings.ToLower(genre), "", st)
-	}
-
-	// The text block is centred on the cover beside it.
-	const x, width = 480, W - margin - 480
-	why := wrap(face(small), "# "+reason, width)
-	size := large
-	title := wrap(face(size), g.title, width-30) // room for the cursor
-	if len(title) > 3 || widest(face(size), title) > width-30 {
-		size = medium
-		title = wrap(face(size), g.title, width-30)
-	}
-	hook := wrap(face(body), g.hook, width)
-	line := int(size * 1.2)
-	y := 376 - (len(why)*32+16+len(title)*line+20+len(hook)*38+12+24)/2 + 20
-	for _, l := range why {
-		text(img, face(small), dim, x, y, l)
-		y += 32
-	}
-	y += 16 + int(size) - small
-	end := x
-	for _, l := range title {
-		end = text(img, face(size), bright, x, y, l)
-		y += line
-	}
-	cursor(img, end, y-line, size)
-	y += 20 + body - int(size)
-	for _, l := range hook {
-		text(img, face(body), green, x, y, l)
-		y += 38
-	}
-	text(img, face(small), dim, x, y+8, g.system())
-
-	hints(img, baseline, [][2]string{{"[A]", "play"}, {"[Right]", "another"}, {"[L2/R2]", "genre"}, {"[Y]", "years"}, {"[Start]", "browse"}})
-
-	scanlines(img)
-	if pic != nil {
-		tube(img, pic)
-	}
-	return img
 }
 
 var menuItems = [][2]string{
@@ -996,6 +928,9 @@ func main() {
 		b.draw(statusNow(), fr, 0)
 		time.Sleep(2 * time.Second)
 		b.newCaption()
+		if *pos == 0 {
+			b.insides.got[b.cur().path], b.out = loadInside(b.cur()), 1
+		}
 		b.draw(statusNow(), fr, 0)
 		writeFrame(*shot, fr, *isleShot, nil)
 		return
@@ -1250,13 +1185,14 @@ func main() {
 		}
 	}
 
-	// years shows the timeline, at a game if one is given. It reports whether the user went back.
-	years := func(rom string) bool {
+	// Select goes round: a suggestion, the shelves, the timeline.
+	// years shows the timeline at a game. It gives the key that ended it.
+	years := func(at game) int {
 		if decades == nil {
 			decades = newTimeline(loadShelves(p.games))
 		}
-		if decades.goTo(rom); decades.empty() {
-			return true
+		if decades.goTo(at); decades.empty() {
+			return keyB
 		}
 		for {
 			inYears = true
@@ -1269,27 +1205,28 @@ func main() {
 			case keyMenu:
 				menu(timelineName+"\t"+g.path, renderMenu)
 				if in.music {
-					return false
+					return keyMode
 				}
 			case keyMode:
-				return false
-			case keyB, keyY:
+				return k
+			case keyB, keyY, keySelect, keyStart:
 				os.Remove(placeFile)
-				return true
-			case keyStart:
-				leave(exitAllGames)
+				return k
 			case keyPowerOff:
 				leave(exitPowerOff)
 			}
 		}
 	}
 	var shelves *browser
-	browse := func() {
+	browse := func(at *game) { // at this game, or where it was
 		if shelves == nil {
 			shelves = newBrowser(p.games)
 			if name, rom, ok := strings.Cut(readStr(placeFile), "\t"); ok {
 				shelves.goTo(name, rom)
 			}
+		}
+		if at != nil {
+			shelves.find(*at)
 		}
 		for {
 			g, k := shelves.run(in, scr)
@@ -1304,15 +1241,13 @@ func main() {
 				}
 			case keyMode:
 				return
-			case keyY:
-				if !years(g.path) {
+			case keyY, keySelect:
+				if end := years(g); end != keyB && end != keyY {
 					return
 				}
-			case keyB:
+			case keyB, keyStart:
 				os.Remove(placeFile)
 				return
-			case keyStart:
-				leave(exitAllGames)
 			case keyPowerOff:
 				leave(exitPowerOff)
 			}
@@ -1388,9 +1323,9 @@ func main() {
 		if back {
 			back = false
 			if name, rom, _ := strings.Cut(readStr(placeFile), "\t"); name == timelineName {
-				years(rom)
+				years(game{path: rom})
 			} else {
-				browse()
+				browse(nil)
 			}
 			if !in.music {
 				show()
@@ -1404,13 +1339,17 @@ func main() {
 			}
 		case keyA:
 			play(p.games[p.seq[p.at]])
-		case keyStart:
-			browse()
+		case keyStart, keySelect:
+			if k == keyStart {
+				browse(nil)
+			} else {
+				browse(&p.games[p.seq[p.at]])
+			}
 			if !in.music {
 				show()
 			}
 		case keyY:
-			years(p.games[p.seq[p.at]].path)
+			years(p.games[p.seq[p.at]])
 			if !in.music {
 				show()
 			}

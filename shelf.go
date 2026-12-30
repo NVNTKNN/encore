@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -136,7 +137,7 @@ type covers struct {
 }
 
 func newCovers(load func(game) *photo) *covers {
-	c := &covers{got: map[string]*photo{}, wake: make(chan struct{}, 1), load: load, most: 100}
+	c := &covers{got: map[string]*photo{}, wake: make(chan struct{}, 2), load: load, most: 100}
 	for i := 0; i < 2; i++ {
 		go c.work()
 	}
@@ -159,9 +160,11 @@ func (c *covers) need(gs []game) {
 		}
 	}
 	c.mu.Unlock()
-	select {
-	case c.wake <- struct{}{}:
-	default:
+	for range 2 { // one for each worker
+		select {
+		case c.wake <- struct{}{}:
+		default:
+		}
 	}
 }
 
@@ -215,29 +218,90 @@ func coverPicture(g game, wide, high int) (img *image.RGBA) {
 	return
 }
 
+// loadCover makes the box of a game: its front, and the side that is seen when it is turned.
 func loadCover(g game) *photo {
-	img := coverPicture(g, coverW, coverH)
-	if img == nil { // no art: a card with the title on it
-		img = image.NewRGBA(image.Rect(0, 0, 260, 340))
-		draw.Draw(img, img.Bounds(), image.NewUniform(color.RGBA{2, 30, 14, 255}), image.Point{}, draw.Src)
-		y := 60
-		for _, l := range wrap(face(body), g.title, 220) {
-			text(img, face(body), green, 20, y, l)
-			y += 34
+	pic := cover(g)
+	box, _ := g.kind(pic)
+	edge := edgeColour(pic)
+	front := thingNamed("front_"+box).print(pic, edge)
+	t := columns(front)
+	for x := range t.w { // the plain colours, and where the round corners begin
+		for y := range t.h {
+			p := front.Pix[y*front.Stride+x*4:]
+			t.pix[x*t.h+y] = bgra(int(p[0]), int(p[1]), int(p[2]))
 		}
-	}
-	b := img.Bounds()
-	t := &photo{w: b.Dx(), h: b.Dy(), pix: make([]uint32, b.Dx()*b.Dy())}
-	for x := 0; x < t.w; x++ {
-		for y := 0; y < t.h; y++ {
-			p := img.Pix[y*img.Stride+x*4:]
-			if x < 3 || y < 3 || x >= t.w-3 || y >= t.h-3 {
-				p = []uint8{dim.R, dim.G, dim.B} // thin frame
-			}
-			t.pix[x*t.h+y] = bgra(int(vivid[p[0]]), int(vivid[p[1]]), int(vivid[p[2]]))
+		cut := 0
+		for cut < t.h/8 && front.Pix[cut*front.Stride+x*4+3] < 128 {
+			cut++
 		}
+		t.cut = append(t.cut, cut)
 	}
+	thick, back := 40, edge
+	switch box {
+	case "jewel", "jewelw":
+		thick, back = 20, color.RGBA{26, 30, 28, 255}
+	case "psp":
+		thick, back = 28, color.RGBA{226, 230, 226, 255}
+	case "clam":
+		thick, back = 42, color.RGBA{22, 24, 23, 255}
+	case "ds":
+		thick, back = 30, color.RGBA{22, 24, 23, 255}
+	}
+	t.side, t.sideW = spine(g.title, back, t.h, thick), thick
 	return t
+}
+
+// spine is the side of a box with the title along it, column by column from the front to the back.
+func spine(title string, back color.RGBA, long, thick int) []uint32 {
+	img := image.NewRGBA(image.Rect(0, 0, long, thick)) // lying down
+	block(img, img.Rect, back)
+	ink := color.RGBA{250, 252, 248, 255}
+	if 3*int(back.R)+6*int(back.G)+int(back.B) > 1500 {
+		ink = color.RGBA{24, 30, 26, 255}
+	}
+	f := boldly(float64(min(20, thick*11/20)))
+	for r := []rune(title); len(r) > 0; r = r[:len(r)-1] {
+		if s := strings.TrimRight(string(r), " :-"); width(f, s) < long-36 {
+			text(img, f, ink, 18, thick/2+min(20, thick*11/20)*9/25, s)
+			break
+		}
+	}
+	pix := make([]uint32, long*thick)
+	for x := range thick {
+		for y := range long {
+			p := img.Pix[(thick-1-x)*img.Stride+y*4:]
+			pix[x*long+y] = bgra(int(p[0]), int(p[1]), int(p[2]))
+		}
+	}
+	return pix
+}
+
+// An inside is what a box holds, standing before it once the shelf is at rest.
+type inside struct {
+	w, h int
+	pix  []uint32 // column by column, multiplied by the alpha in the top byte
+	foot int      // the row it stands on
+	left int      // the column it begins at, beside its shadow
+	wide int
+}
+
+func loadInside(g game) *inside {
+	pic := cover(g)
+	_, in := g.kind(pic)
+	t := thingNamed("in_" + in)
+	big := t.print(pic, inkDark)
+	img := smaller(big, 4, 5)
+	n := &inside{w: img.Rect.Dx(), h: img.Rect.Dy()}
+	n.pix = make([]uint32, n.w*n.h)
+	for x := range n.w {
+		for y := range n.h {
+			p := img.Pix[y*img.Stride+x*4:]
+			a := p[3]
+			n.pix[x*n.h+y] = uint32(a)<<24 | uint32(min(a, p[0]))<<16 | uint32(min(a, p[1]))<<8 | uint32(min(a, p[2]))
+		}
+	}
+	n.left, n.foot, n.wide = t.solid.Min.X*4/5, t.solid.Max.Y*4/5, t.solid.Dx()*4/5
+	return n
 }
 
 // ---- drawing ----
@@ -245,42 +309,6 @@ func loadCover(g game) *photo {
 type frame []uint32 // W*H pixels in the screen's own order
 
 func bgra(r, g, b int) uint32 { return 0xff000000 | uint32(r)<<16 | uint32(g)<<8 | uint32(b) }
-
-// Pictures look like those on an old television: every fourth line is dark, as on the rest of the
-// screen, and every spot shines most in one of the three colours. That takes light away, so vivid
-// adds some first, once, when a picture is loaded.
-var vivid = func() (t [256]uint8) {
-	for l := range t {
-		t[l] = uint8(min(255, 1.2*255*math.Pow(float64(l)/255, 0.85)))
-	}
-	return
-}()
-
-var spotDim = [3]uint32{0x00ffff, 0xff00ff, 0xffff00} // what shines less there
-
-// tubeSpot is a pixel in a column with this spotDim, and tubeLine is what row y makes of it.
-func tubeSpot(p, less uint32) uint32 { return p - p&less>>2&0x3f3f3f }
-
-func tubeLine(p uint32, y int) uint32 {
-	switch y % 4 {
-	case 0:
-		return 0xff000502 | p>>1&0x7f7f7f
-	case 2:
-		return 0xff000803 | p
-	}
-	return 0xff000803 | p - p>>4&0x0f0f0f
-}
-
-// tube puts a picture on the screen that way.
-func tube(img, pic *image.RGBA) {
-	for y := pic.Rect.Min.Y; y < pic.Rect.Max.Y; y++ {
-		for x := pic.Rect.Min.X; x < pic.Rect.Max.X; x++ {
-			p, q := pic.Pix[pic.PixOffset(x, y):], img.Pix[img.PixOffset(x, y):]
-			c := tubeLine(tubeSpot(bgra(int(vivid[p[0]]), int(vivid[p[1]]), int(vivid[p[2]])), spotDim[x%3]), y)
-			q[0], q[1], q[2] = uint8(c>>16), uint8(c>>8), uint8(c)
-		}
-	}
-}
 
 func scan(y int) int {
 	if y%4 == 0 {
@@ -333,69 +361,134 @@ const bandTop, bandH, stripW = 104, 472, 16
 
 type band [stripW * bandH]uint32
 
-// drawCover draws the part of a cover p places from the middle that is in the strip from this column on.
-func (f *band) drawCover(t *photo, p float64, from int) {
+// hidden is the row from which each column of a strip is already taken by nearer covers.
+type hidden [stripW]int
+
+// drawCover draws the part of a box p places from the middle that is in the strip from this column on.
+// Nearer ones come first: they stand lower on the screen, so all that is seen of the ones behind is
+// what is above them.
+func (f *band) drawCover(t *photo, p float64, from int, taken *hidden) {
 	a := math.Max(-1, math.Min(1, p))
-	xo := a*265 + (p-a)*88
+	xo := a*272 + (p-a)*112
 	z0 := depth + math.Abs(a)*190
-	sin, cos := math.Sincos(a * 65 * math.Pi / 180)
-	light := uint32(256 * (1 - 0.42*math.Abs(a)) * math.Max(0, 1-math.Max(0, math.Abs(p)-3)*0.2))
+	sin, cos := math.Sincos(a * 60 * math.Pi / 180)
+	light := uint32(256 * (1 - 0.10*math.Abs(a)))
+	shown := uint32(256 * math.Max(0, 1-math.Max(0, math.Abs(p)-3)*0.3))
 	half := float64(t.w) / 2
-	edge := func(u float64) float64 { return W/2 + depth*(xo+u*cos)/(z0-u*sin) }
-	x0, x1 := edge(-half), edge(half)
+	project := func(x, z float64) float64 { return W/2 + depth*x/z }
+	x0, x1 := project(xo-half*cos, z0+half*sin), project(xo+half*cos, z0-half*sin)
 	for x := max(from, int(math.Ceil(x0))); x < min(from+stripW, int(math.Ceil(x1))); x++ {
 		s := (float64(x) - W/2) / depth
 		u := (s*z0 - xo) / (cos + s*sin)
-		col := int(u + half)
-		if col < 0 || col >= t.w {
-			continue
+		if col := int(u + half); col >= 0 && col < t.w {
+			cut := 0
+			if t.cut != nil {
+				cut = t.cut[col]
+			}
+			f.column(t.pix[col*t.h:(col+1)*t.h], cut, x-from, depth/(z0-u*sin), light, shown, taken)
 		}
-		scale := depth / (z0 - u*sin)
-		src := t.pix[col*t.h : (col+1)*t.h]
-		bottom := horizon - bandTop + floor*scale
-		top := bottom - float64(t.h)*scale
-		dv := int(65536 / scale)
-		y := max(0, int(math.Ceil(top)))
-		v := int((float64(y) - top) * 65536 / scale)
-		dst := f[(x-from)*bandH+y : (x-from+1)*bandH]
-		n := min(len(dst), (t.h<<16-v+dv-1)/dv)
+	}
+	if t.side == nil || math.Abs(sin) < 0.02 {
+		return
+	}
+	// the side, back from the edge that is nearer
+	e := math.Copysign(half, a)
+	ex, ez, back := xo+e*cos, z0-e*sin, math.Copysign(1, a)
+	x0, x1 = project(ex, ez), project(ex+back*float64(t.sideW)*math.Abs(sin), ez+float64(t.sideW)*cos)
+	if x0 > x1 {
+		x0, x1 = x1, x0
+	}
+	light = light * 220 >> 8
+	for x := max(from, int(math.Ceil(x0))); x < min(from+stripW, int(math.Ceil(x1))); x++ {
+		s := (float64(x) - W/2) / depth
+		d := (s*ez - ex) / (back*math.Abs(sin) - s*cos)
+		if col := int(d); col >= 0 && col < t.sideW {
+			if back < 0 { // so that the title reads the same way on both sides
+				col = t.sideW - 1 - col
+			}
+			f.column(t.side[col*t.h:(col+1)*t.h], 0, x-from, depth/(ez+d*cos), light, shown, taken)
+		}
+	}
+}
+
+// column draws one column of a box, standing on the floor, and its shadow and its image in the floor.
+func (f *band) column(src []uint32, cut, x int, scale float64, light, shown uint32, taken *hidden) {
+	bottom := horizon - bandTop + floor*scale
+	top := bottom - float64(len(src)-cut)*scale
+	dv := int(65536 / scale)
+	y := max(0, int(math.Ceil(top)))
+	v := cut<<16 + int((float64(y)-top)*65536/scale)
+	free := taken[x]
+	if y >= free {
+		return
+	}
+	taken[x] = y
+	dst := f[x*bandH+y : (x+1)*bandH]
+	n := max(0, min(free-y, (len(src)<<16-v+dv-1)/dv))
+	if shown == 256 {
 		for i := range dst[:n] {
 			dst[i] = dimmed(src[v>>16], light)
 			v += dv
 		}
-		dst = dst[n:]
-		v = (t.h - 1) << 16
-		for i := range dst[:min(90, len(dst), v/dv)] { // reflection
-			dst[i] = dimmed(src[v>>16], light*uint32(90-i)>>8)
-			v -= dv
+	} else {
+		for i := range dst[:n] {
+			dst[i] = melt(dst[i], dimmed(src[v>>16], light), shown)
+			v += dv
+		}
+	}
+	if free < bandH {
+		return
+	}
+	dst = dst[n:]
+	v = (len(src) - 1) << 16
+	fade := shown * 256 / 280 * 256 / 80 // over 80 rows, from a quarter
+	for i := range dst[:min(80, len(dst), v/dv)] {
+		dst[i] = melt(dst[i], dimmed(src[v>>16], light), fade*uint32(80-i)>>10)
+		v -= dv
+	}
+	for i := range dst[:min(12, len(dst))] { // where it touches the floor
+		dst[i] = melt(dst[i], 0xff2c3c2c, shown*uint32(12-i)/30)
+	}
+}
+
+// drawInside draws the part of it that is in the strip; out goes from 0, in its box, to 1.
+func (f *band) drawInside(n *inside, edge int, out float64, from int) {
+	x0 := edge - n.left - n.wide*2/7 - int((1-out)*46)
+	y0 := min(horizon+floor-bandTop+34, bandH-4) - n.foot
+	alpha := uint32(256 * math.Min(1, out*1.6))
+	for x := max(from, x0); x < min(from+stripW, x0+n.w); x++ {
+		src, dst := n.pix[(x-x0)*n.h:(x-x0+1)*n.h], f[(x-from)*bandH:(x-from+1)*bandH]
+		for i, p := range src {
+			if y := y0 + i; p>>24 != 0 && y >= 0 && y < bandH {
+				if p>>24 == 255 && alpha == 256 {
+					dst[y] = p
+					continue
+				}
+				a := p >> 24 * alpha >> 8
+				q := dimmed(dst[y], 256-a)
+				p = dimmed(p, alpha)
+				dst[y] = 0xff000000 | (p+q)&0xffffff
+			}
 		}
 	}
 }
 
 // dimmed is a pixel at a of 256 parts of its brightness.
 func dimmed(p, a uint32) uint32 {
-	return (p&0xff00ff*a>>8)&0xff00ff | (p&0xff00*a>>8)&0xff00
+	return 0xff000000 | (p&0xff00ff*a>>8)&0xff00ff | (p&0xff00*a>>8)&0xff00 // the screen shows black where the top byte is 0
 }
 
-// paint puts the strip on the page, through the tube, four rows at a time.
+// paint puts the strip on the page.
 func (f *band) paint(page []uint32, from int) {
-	var rows [4][stripW]uint32
-	for y := 0; y < bandH; y += 4 { // bandTop is a multiple of 4 too
+	for y := 0; y < bandH; y += 4 {
+		at := (bandTop+y)*W + from
+		a, b := (*[stripW]uint32)(page[at:]), (*[stripW]uint32)(page[at+W:])
+		c, d := (*[stripW]uint32)(page[at+2*W:]), (*[stripW]uint32)(page[at+3*W:])
 		for i := range stripW {
-			c, less := (*[4]uint32)(f[i*bandH+y:]), spotDim[(from+i)%3]
-			rows[0][i] = tubeLine(tubeSpot(c[0], less), 0)
-			rows[1][i] = tubeLine(tubeSpot(c[1], less), 1)
-			rows[2][i] = tubeLine(tubeSpot(c[2], less), 2)
-			rows[3][i] = tubeLine(tubeSpot(c[3], less), 3)
-		}
-		for i := range rows {
-			copy(page[(bandTop+y+i)*W+from:], rows[i][:])
+			p := (*[4]uint32)(f[i*bandH+y:])
+			a[i], b[i], c[i], d[i] = p[0], p[1], p[2], p[3]
 		}
 	}
-}
-
-func pathName(s string) string {
-	return strings.ReplaceAll(strings.ToLower(strings.ReplaceAll(s, "'", "")), " ", "_")
 }
 
 type browser struct {
@@ -405,8 +498,11 @@ type browser struct {
 	pos        float64
 	art        *covers
 	back       frame   // everything except the covers
+	under      []band  // what is behind them
 	buf        [4]band // one for each core
 	version    int     // goes up when the text changes
+	insides    *lru
+	out        float64 // how far what the chosen box holds has come out, 0 to 1
 	backFor    [2]int
 	backBat    status
 	captions   chan caption
@@ -414,8 +510,16 @@ type browser struct {
 }
 
 func newBrowser(gs []game) *browser {
-	b := &browser{shelves: loadShelves(gs), art: newCovers(loadCover), back: make(frame, W*H), backFor: [2]int{-1, -1}, captions: make(chan caption, 64)}
+	b := &browser{shelves: loadShelves(gs), art: newCovers(loadCover), insides: newInsides(), back: make(frame, W*H), backFor: [2]int{-1, -1}, captions: make(chan caption, 64)}
 	b.sel = make([]int, len(b.shelves))
+	rm := whiteRoom()
+	b.under = make([]band, W/stripW)
+	for x := range W {
+		for y := range bandH {
+			p := rm.Pix[rm.PixOffset(x, bandTop+y):]
+			b.under[x/stripW][x%stripW*bandH+y] = bgra(int(p[0]), int(p[1]), int(p[2]))
+		}
+	}
 	return b
 }
 
@@ -432,8 +536,17 @@ func (b *browser) askForCovers() {
 			want = append(want, gs[s-d])
 		}
 	}
+	for _, at := range []int{b.at + 1, b.at - 1} { // and what Down and Up would show
+		if at >= 0 && at < len(b.shelves) {
+			gs, s := b.shelves[at].games, b.sel[at]
+			want = append(want, gs[max(0, s-1):min(len(gs), s+5)]...)
+		}
+	}
 	b.art.need(want)
 }
+
+// sleeve stands where a cover is still being loaded, so that the turntable is never empty.
+var sleeve = sync.OnceValue(func() *photo { return columns(noArt("", 256, 360)) })
 
 func (b *browser) drawBack(bat status) {
 	key := [2]int{b.at, b.sel[b.at]}
@@ -442,32 +555,23 @@ func (b *browser) drawBack(bat status) {
 	}
 	sh := b.shelves[b.at]
 	if b.backFor[0] != b.at || bat != b.backBat {
-		blank := black
-		for y := 0; y < H; y++ {
-			c := bgra(int(blank.R), int(blank.G), int(blank.B))
-			for x := 0; x < W; x++ {
-				b.back[y*W+x] = c
+		img := image.NewRGBA(image.Rect(0, 0, W, H))
+		copy(img.Pix, whiteRoom().Pix)
+		heading(img, sh.name, fmt.Sprint(len(sh.games)), leaf, bat)
+		x := margin + 1
+		for _, n := range [][2]int{{b.at - 1, -1}, {b.at + 1, 1}} { // what Up and Down go to
+			if n[0] >= 0 && n[0] < len(b.shelves) {
+				arrow(img, x+6, headLine+25, n[1], inkQuiet)
+				x = text(img, plainly(20), inkQuiet, x+19, headLine+32, strings.ToLower(b.shelves[n[0]].name)) + 24
 			}
 		}
-		top := strip(104)
-		header(top, "encore:~/", pathName(sh.name), "$ ls", bat)
-		if b.at > 0 {
-			text(top, face(small), dim, margin, 92, "[Up] "+b.shelves[b.at-1].name)
-		}
-		if b.at < len(b.shelves)-1 {
-			down := "[Down] " + b.shelves[b.at+1].name
-			text(top, face(small), dim, W-margin-measure(small, down), 92, down)
-		}
-		b.back.put(top, 0)
-
-		foot := strip(60)
-		hints(foot, baseline-696, [][2]string{{"[A]", "play"}, {"[B]", "back"}, {"[L1/R1]", "jump"}, {"[L2/R2]", "genre"}, {"[Start]", "system"}})
-		b.back.put(foot, 696)
+		keys(img, [][2]string{{"A", "play"}, {"B", "back"}, {"L1 R1", "jump"}, {"L2 R2", "genre"}, {"Select", "years"}})
+		pack(img, b.back)
 		b.version++
 	}
 	b.backFor, b.backBat = key, bat
 	b.captionDue = true
-	g, info := b.cur(), fmt.Sprintf("%d of %d   %s", b.sel[b.at]+1, len(sh.games), b.cur().system())
+	g, info := b.cur(), b.cur().system()
 	go func() { b.captions <- caption{key, drawCaption(g.title, info)} }()
 }
 
@@ -480,26 +584,28 @@ const captionTop, captionH = 576, 112
 
 // fitLine makes a title fit on one line: smaller if needed, then cut short.
 func fitLine(title string) (float64, string) {
-	const room = W - 2*margin - 30
-	if measure(large, title) <= room {
-		return large, title
+	const room = W - 2*margin - 60
+	if width(boldly(40), title) <= room {
+		return 40, title
 	}
-	for r := []rune(title); measure(medium, title) > room; {
+	for r := []rune(title); width(boldly(32), title) > room; {
 		r = r[:len(r)-1]
 		title = strings.TrimRight(string(r), " :-") + "..."
 	}
-	return medium, title
+	return 32, title
 }
 
 // drawCaption takes a few frames' worth of time, so it runs beside the animation.
 func drawCaption(title, info string) frame {
-	mid := strip(captionH)
+	img := image.NewRGBA(image.Rect(0, captionTop, W, captionTop+captionH))
+	draw.Draw(img, img.Rect, whiteRoom(), img.Rect.Min, draw.Src)
 	size, title := fitLine(title)
-	x := (W - measure(size, title)) / 2
-	cursor(mid, text(mid, face(size), bright, x, 50, title), 50, size)
-	text(mid, face(small), dim, (W-measure(small, info))/2, 92, info)
+	text(img, boldly(size), inkDark, (W-width(boldly(size), title))/2, captionTop+48, title)
+	text(img, plainly(21), leaf, (W-width(plainly(21), info))/2, captionTop+80, info)
 	full := make(frame, W*captionH)
-	full.put(mid, 0) // captionTop is a multiple of 4, so the scanlines line up
+	for i := range full {
+		full[i] = bgra(int(img.Pix[i*4]), int(img.Pix[i*4+1]), int(img.Pix[i*4+2]))
+	}
 	return full
 }
 
@@ -528,23 +634,37 @@ func (b *browser) draw(bat status, page []uint32, have int) int {
 		t *photo
 		p float64
 	}
-	var row []placed // far ones first, so near ones cover them
-	for d := 7; d >= 0; d-- {
+	var row []placed // near ones first
+	for d := range 8 {
 		for _, i := range []int{mid - d, mid + d} {
 			if i < 0 || i >= len(gs) || (d == 0 && len(row) > 0 && row[len(row)-1].p == float64(i)-b.pos) {
 				continue
 			}
-			if t := b.art.get(gs[i]); t != nil {
-				row = append(row, placed{t, float64(i) - b.pos})
+			t := b.art.get(gs[i])
+			if t == nil {
+				t = sleeve()
 			}
+			row = append(row, placed{t, float64(i) - b.pos})
 		}
+	}
+	var in *inside
+	edge := 0
+	if t := b.art.get(b.cur()); t != nil && b.out > 0 {
+		in, edge = b.insides.get(b.cur()), W/2+t.w/2+int((float64(b.sel[b.at])-b.pos)*272)
 	}
 	parallel(len(b.buf), func(core, _ int) {
 		strip, n := &b.buf[core], W/len(b.buf)
 		for x := core * n; x < (core+1)*n; x += stripW {
-			clear(strip[:])
+			*strip = b.under[x/stripW]
+			var taken hidden
+			for i := range taken {
+				taken[i] = bandH
+			}
 			for _, c := range row {
-				strip.drawCover(c.t, c.p, x)
+				strip.drawCover(c.t, c.p, x, &taken)
+			}
+			if in != nil {
+				strip.drawInside(in, edge, b.out, x)
 			}
 			strip.paint(page, x)
 		}
@@ -557,14 +677,16 @@ func (b *browser) draw(bat status, page []uint32, have int) int {
 }
 
 func (b *browser) move(by int) {
-	n := len(b.shelves[b.at].games)
-	b.sel[b.at] = max(0, min(n-1, b.sel[b.at]+by))
+	n, was := len(b.shelves[b.at].games), b.sel[b.at]
+	if b.sel[b.at] = max(0, min(n-1, was+by)); b.sel[b.at] != was {
+		b.out = 0
+	}
 	b.askForCovers()
 }
 
 func (b *browser) change(by int) {
 	b.at = max(0, min(len(b.shelves)-1, b.at+by))
-	b.pos = float64(b.sel[b.at])
+	b.pos, b.out = float64(b.sel[b.at]), 0
 	b.askForCovers()
 }
 
@@ -595,6 +717,37 @@ func (b *browser) goTo(name, path string) {
 	b.change(0)
 }
 
+// whereIs is the place of a game, if need be as another file of the same game, or -1.
+func whereIs(gs []game, g game) int {
+	if i := slices.IndexFunc(gs, func(o game) bool { return o.path == g.path }); i >= 0 {
+		return i
+	}
+	return slices.IndexFunc(gs, func(o game) bool { return o.folder() == g.folder() && strings.EqualFold(o.title, g.title) })
+}
+
+// find chooses a game: on the shelf that is showing, its genre's, its system's or any other.
+func (b *browser) find(g game) {
+	at, best := -1, 4
+	for i, s := range b.shelves {
+		rank := 3
+		switch {
+		case i == b.at:
+			rank = 0
+		case s.name == g.genre:
+			rank = 1
+		case s.name == g.system():
+			rank = 2
+		}
+		if rank < best && whereIs(s.games, g) >= 0 {
+			at, best = i, rank
+		}
+	}
+	if at >= 0 {
+		b.at, b.sel[at] = at, whereIs(b.shelves[at].games, g)
+	}
+	b.change(0)
+}
+
 // run shows the shelves until a game is chosen or the user leaves.
 func (b *browser) run(in *input, scr *screen) (g game, key int) {
 	b.change(0)
@@ -606,20 +759,26 @@ func (b *browser) run(in *input, scr *screen) (g game, key int) {
 	for {
 		target := float64(b.sel[b.at])
 		moving := b.pos != target
+		if !moving && b.insides.get(b.cur()) == nil && b.art.get(b.cur()) != nil {
+			b.insides.want(b.cur())
+		}
+		opening := !moving && b.out < 1 && b.insides.get(b.cur()) != nil
 		if n := b.art.count(); n != loaded {
 			loaded, redraw = n, true
 		}
 		if b.newCaption() {
 			redraw = true
 		}
-		if moving || redraw {
+		if moving || opening || redraw {
 			now := time.Now()
 			dt := math.Min(now.Sub(last).Seconds(), 0.05)
 			b.pos += (target - b.pos) * (1 - math.Exp(-dt*11))
 			if math.Abs(target-b.pos) < 0.004 {
 				b.pos = target
 			}
-			last = now
+			if last = now; opening {
+				b.out = math.Min(1, b.out+math.Max(dt, 0.008)*(0.4+7*(1-b.out)))
+			}
 			page := scr.hidden()
 			scr.version[page] = b.draw(statusNow(), scr.pages[page], scr.version[page])
 			scr.reveal(page)
@@ -627,10 +786,10 @@ func (b *browser) run(in *input, scr *screen) (g game, key int) {
 			redraw = false
 		}
 		wait := 5 * time.Second
-		if b.captionDue || b.art.loading() {
+		if b.captionDue || b.art.loading() || !moving && b.out < 1 {
 			wait = 30 * time.Millisecond
 		}
-		if moving {
+		if moving || opening {
 			wait = time.Millisecond
 		}
 		k := in.next(wait)
@@ -662,7 +821,7 @@ func (b *browser) run(in *input, scr *screen) (g game, key int) {
 			redraw = true
 		case keyRedraw:
 			redraw = true
-		case keyA, keyB, keyY, keyStart, keyMenu, keyMode, keyPowerOff:
+		case keyA, keyB, keyY, keySelect, keyStart, keyMenu, keyMode, keyPowerOff:
 			if frames > 0 {
 				fmt.Fprintf(os.Stderr, "shelf: %d frames, %v each\n", frames, busy/time.Duration(frames))
 			}
@@ -692,4 +851,50 @@ func (c *covers) loading() bool {
 		}
 	}
 	return false
+}
+
+// arrow is a small one, up or down.
+func arrow(img *image.RGBA, x, y, way int, c color.RGBA) {
+	for i := range 6 {
+		block(img, image.Rect(x-i, y+way*(3-i), x+i+1, y+way*(3-i)+1), c)
+	}
+}
+
+// lru keeps the last few insides; get never waits, it asks for what is not there.
+type lru struct {
+	mu    sync.Mutex
+	got   map[string]*inside
+	order []string
+	ask   chan game
+}
+
+func newInsides() *lru {
+	c := &lru{got: map[string]*inside{}, ask: make(chan game, 1)}
+	go func() {
+		for g := range c.ask {
+			if c.get(g) == nil {
+				n := loadInside(g)
+				c.mu.Lock()
+				if c.got[g.path], c.order = n, append(c.order, g.path); len(c.order) > 12 {
+					delete(c.got, c.order[0])
+					c.order = c.order[1:]
+				}
+				c.mu.Unlock()
+			}
+		}
+	}()
+	return c
+}
+
+func (c *lru) get(g game) *inside {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.got[g.path]
+}
+
+func (c *lru) want(g game) {
+	select {
+	case c.ask <- g:
+	default:
+	}
 }

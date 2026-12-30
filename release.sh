@@ -7,7 +7,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=false -ldflag
 out=$(mktemp -d)
 cp -R Encore.pak "Encore at Power-On.pak" INSTALL.txt "$out/"
 cp LICENSE NOTICE.md "$out/Encore.pak/"
-for f in eras/fonts/*-OFL.txt; do echo; cat "$f"; echo; done >"$out/Encore.pak/LICENSE-Fonts.txt"
+for f in eras/fonts/*-OFL.txt media/*-OFL.txt; do echo; cat "$f"; echo; done >"$out/Encore.pak/LICENSE-Fonts.txt"
 {
 	echo "Go and its libraries, which are inside the program:"
 	echo

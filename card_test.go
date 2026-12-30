@@ -1,8 +1,8 @@
 package main
 
 import (
+	"fmt"
 	"image"
-	"image/color"
 	"image/jpeg"
 	"os"
 	"path/filepath"
@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"golang.org/x/image/draw"
 	"golang.org/x/image/font/gofont/gomonobold"
 	"golang.org/x/image/font/opentype"
 )
@@ -142,25 +141,49 @@ func TestButtonsHere(t *testing.T) {
 	}
 }
 
-func TestTubeKeepsColours(t *testing.T) {
-	pic := image.NewRGBA(image.Rect(0, 0, 12, 12))
-	draw.Draw(pic, pic.Rect, image.NewUniform(color.RGBA{200, 40, 0, 255}), image.Point{}, draw.Src)
-	img := image.NewRGBA(pic.Rect)
-	tube(img, pic)
-	var sum [4][3]int
-	for y := range 12 {
-		for x := range 12 {
-			for c := range 3 {
-				sum[y%4][c] += int(img.Pix[img.PixOffset(x, y)+c])
+// The Brick's screen shows a pixel as black when its top byte is not 255; pictures of it do not.
+func TestEveryPixelIsSolid(t *testing.T) {
+	gs := newPicker(t).games
+	solid := func(name string, page []uint32) {
+		for i, p := range page[:W*H] {
+			if p>>24 != 255 {
+				t.Fatalf("%s: %08x at %d,%d", name, p, i%W, i/W)
 			}
 		}
 	}
-	for y, s := range sum {
-		if s[0] < 3*s[1] || s[1] < 2*s[2] {
-			t.Error("line", y, "is no longer orange:", s)
+	wait := func(c *covers) {
+		for range 200 {
+			if time.Sleep(20 * time.Millisecond); !c.loading() {
+				return
+			}
 		}
 	}
-	if sum[0][0]*10 > sum[2][0]*6 {
-		t.Error("no dark lines")
+	page := make([]uint32, W*H)
+	b := newBrowser(gs)
+	for _, at := range []int{0, 1, len(b.shelves) - 1} {
+		b.change(at - b.at)
+		b.draw(status{}, page, -1)
+		solid("shelf, loading", page)
+		wait(b.art)
+		for _, by := range []float64{0, 0.4} {
+			b.pos = float64(b.sel[b.at]) + by
+			b.draw(status{}, page, -1)
+			solid("shelf", page)
+		}
+	}
+	l := newTimeline(b.shelves)
+	for e := range l.games {
+		if l.era = e; l.empty() {
+			continue
+		}
+		l.sel[e] = min(6, len(l.games[e])-1)
+		l.askForCovers()
+		wait(l.art[e])
+		l.settle(status{pct: 50})
+		for _, by := range []float64{0, 0.4} {
+			l.pos = float64(l.sel[e]) - by
+			l.draw(page, 0)
+			solid(fmt.Sprint("years ", e), page)
+		}
 	}
 }

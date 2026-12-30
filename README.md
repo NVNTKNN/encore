@@ -5,13 +5,18 @@ Encore turns a [TrimUI Brick](https://www.trimui.com) into a game console and a 
 | Switch one way: games | Switch the other way: music |
 |---|---|
 | <img src="docs/games.png" width="360"> | <img src="docs/music.png" width="360"> |
-| One game at a time. Play it, or see another. | A tape deck. Every song is a new cassette, in the colours of its album. |
+| Take one from the shelves, or be surprised. | A tape deck. Every song is a new cassette, in the colours of its album. |
 
-[The 40-second film](demo/brick-two-modes.mp4)
+[The 40-second film](demo/brick-two-modes.mp4), with the look of the first versions
 
 ## Games
 
-- **A** plays, **Right** shows another, **L2/R2** change the genre, **Start** opens a shelf of covers. **Y** opens the timeline.
+- **A** plays, **Right** shows another, **L2/R2** change the genre, **Start** opens the shelves and goes back again. **Y** opens the timeline.
+- **Select** goes round the three: a suggestion, the shelves, the timeline.
+- **Every game is the thing it was sold as**, with its own cover on it: a jewel case and a disc, a carton and a cartridge, a floppy disk, an arcade board. Stop on one, and what is inside comes out.
+
+<img src="docs/shelves.jpg" width="820" alt="A suggestion and three shelves of games in their boxes">
+
 - **The timeline** has every game by the year it came out, on a screen of its time: a black and white television, a green monitor, a colour television, an early colour LCD and a flat screen. **Up/Down** go through the years, **Left/Right** through the games, **L2/R2** change the screen.
 
 <img src="docs/timeline.jpg" width="820" alt="The start screen and the timeline on its five screens">
@@ -69,4 +74,4 @@ The code is [MIT](LICENSE). Other people's work in here is listed in [NOTICE.md]
 
 ## The pictures
 
-All made by scripts, with Blender: the tape deck in `deck/`, the logo in `logo/brand/`, the boot picture in `logo/`, the film in `demo/source/`.
+All made by scripts, with Blender: the tape deck in `deck/`, the logo in `logo/brand/`, the boot picture in `logo/`, the boxes and cartridges in `media/`, the film in `demo/source/`.

@@ -780,13 +780,11 @@ func (l *timeline) askForCovers() {
 }
 
 // goTo chooses a game. It reports whether it is here.
-func (l *timeline) goTo(path string) bool {
+func (l *timeline) goTo(g game) bool {
 	for e := range l.games {
-		for i, g := range l.games[e] {
-			if g.path == path {
-				l.era, l.sel[e], l.pos = e, i, float64(i)
-				return true
-			}
+		if i := whereIs(l.games[e], g); i >= 0 {
+			l.era, l.sel[e], l.pos = e, i, float64(i)
+			return true
 		}
 	}
 	return false
@@ -1170,7 +1168,7 @@ func (l *timeline) run(in *input, scr *screen) (g game, key int) {
 		case keyRedraw:
 			scr.version = [2]int{}
 			redraw = true
-		case keyA, keyB, keyY, keyStart, keyMenu, keyMode, keyPowerOff:
+		case keyA, keyB, keyY, keySelect, keyStart, keyMenu, keyMode, keyPowerOff:
 			if frames > 0 {
 				fmt.Fprintf(os.Stderr, "timeline: %d frames, %v each\n", frames, busy/time.Duration(frames))
 			}
@@ -1203,3 +1201,14 @@ func (l *timeline) shot(era int) []uint32 {
 }
 
 func (l *timeline) lamp() color.RGBA { return looks[l.era].lamp }
+
+// On a tube every spot shines most in one of the three colours: this is what shines less there.
+var spotDim = [3]uint32{0x00ffff, 0xff00ff, 0xffff00}
+
+// vivid adds the light first that this takes away, once, when a picture is loaded.
+var vivid = func() (t [256]uint8) {
+	for l := range t {
+		t[l] = uint8(min(255, 1.2*255*math.Pow(float64(l)/255, 0.85)))
+	}
+	return
+}()
