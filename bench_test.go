@@ -151,3 +151,19 @@ func BenchmarkDeckLoad(b *testing.B) {
 		<-newDeck().ready
 	}
 }
+
+func BenchmarkShelfFrame(b *testing.B) {
+	s := newBrowser(loadGames())
+	s.change(1)
+	for range 100 {
+		if time.Sleep(50 * time.Millisecond); !s.art.loading() {
+			break
+		}
+	}
+	page := make([]uint32, W*H)
+	b.ResetTimer()
+	for i := range b.N {
+		s.pos = float64(i%100) / 20
+		s.draw(status{}, page, s.version)
+	}
+}

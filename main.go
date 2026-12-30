@@ -336,17 +336,6 @@ var (
 	red    = color.RGBA{255, 95, 80, 255}
 )
 
-// phosphor turns a cover into shades of green on black.
-func phosphor(img *image.RGBA, r image.Rectangle) {
-	for y := r.Min.Y; y < r.Max.Y; y++ {
-		for x := r.Min.X; x < r.Max.X; x++ {
-			p := img.Pix[img.PixOffset(x, y):]
-			l := (int(p[0])*30 + int(p[1])*59 + int(p[2])*11) / 100
-			p[0], p[1], p[2] = uint8(l*l/420), uint8(8+l*240/255), uint8(3+l*l/330)
-		}
-	}
-}
-
 func box(img *image.RGBA, r image.Rectangle, c color.Color) {
 	for i := 0; i < 2; i++ {
 		q := r.Inset(-i)
@@ -400,6 +389,7 @@ func render(g game, reason, genre string, st status) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, W, H))
 	draw.Draw(img, img.Bounds(), image.NewUniform(black), image.Point{}, draw.Src)
 
+	var pic *image.RGBA
 	if f, err := os.Open(g.art()); err == nil {
 		art, err := png.Decode(bufio.NewReader(f))
 		f.Close()
@@ -411,8 +401,8 @@ func render(g game, reason, genre string, st status) *image.RGBA {
 				w, h = aw*bh/ah, bh
 			}
 			r := image.Rect(0, 0, w, h).Add(image.Pt(bx+(bw-w)/2, by+(bh-h)/2))
-			draw.ApproxBiLinear.Scale(img, r, art, art.Bounds(), draw.Over, nil)
-			phosphor(img, r)
+			pic = image.NewRGBA(r)
+			draw.ApproxBiLinear.Scale(pic, r, art, art.Bounds(), draw.Over, nil)
 			box(img, r.Inset(-8), dim)
 		}
 	}
@@ -456,6 +446,9 @@ func render(g game, reason, genre string, st status) *image.RGBA {
 	hints(img, baseline, [][2]string{{"[A]", "play"}, {"[Right]", "another"}, {"[L2/R2]", "genre"}, {"[Start]", "browse"}})
 
 	scanlines(img)
+	if pic != nil {
+		tube(img, pic)
+	}
 	return img
 }
 

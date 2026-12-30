@@ -126,21 +126,15 @@ func loadShelves(suggested []game) (out []shelf) {
 
 const coverW, coverH = 340, 360
 
-// A cover as brightness values, stored column by column because it is drawn that way.
-type cover struct {
-	w, h int
-	pix  []uint8
-}
-
 type covers struct {
 	mu   sync.Mutex
-	got  map[string]*cover
+	got  map[string]*photo
 	want []game
 	wake chan struct{}
 }
 
 func newCovers() *covers {
-	c := &covers{got: map[string]*cover{}, wake: make(chan struct{}, 1)}
+	c := &covers{got: map[string]*photo{}, wake: make(chan struct{}, 1)}
 	for i := 0; i < 2; i++ {
 		go c.work()
 	}
@@ -151,7 +145,7 @@ func newCovers() *covers {
 func (c *covers) need(gs []game) {
 	c.mu.Lock()
 	c.want = gs
-	if len(c.got) > 200 {
+	if len(c.got) > 100 {
 		keep := map[string]bool{}
 		for _, g := range gs {
 			keep[g.path] = true
@@ -196,13 +190,13 @@ func (c *covers) work() {
 	}
 }
 
-func (c *covers) get(g game) *cover {
+func (c *covers) get(g game) *photo {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.got[g.path]
 }
 
-func loadCover(g game) *cover {
+func loadCover(g game) *photo {
 	var img *image.RGBA
 	if f, err := os.Open(g.art()); err == nil {
 		art, err := png.Decode(bufio.NewReader(f))
@@ -218,23 +212,22 @@ func loadCover(g game) *cover {
 	}
 	if img == nil { // no art: a card with the title on it
 		img = image.NewRGBA(image.Rect(0, 0, 260, 340))
-		draw.Draw(img, img.Bounds(), image.NewUniform(color.Gray{24}), image.Point{}, draw.Src)
+		draw.Draw(img, img.Bounds(), image.NewUniform(color.RGBA{2, 30, 14, 255}), image.Point{}, draw.Src)
 		y := 60
 		for _, l := range wrap(face(body), g.title, 220) {
-			text(img, face(body), color.Gray{210}, 20, y, l)
+			text(img, face(body), green, 20, y, l)
 			y += 34
 		}
 	}
 	b := img.Bounds()
-	t := &cover{b.Dx(), b.Dy(), make([]uint8, b.Dx()*b.Dy())}
+	t := &photo{b.Dx(), b.Dy(), make([]uint32, b.Dx()*b.Dy())}
 	for x := 0; x < t.w; x++ {
 		for y := 0; y < t.h; y++ {
 			p := img.Pix[y*img.Stride+x*4:]
-			l := (int(p[0])*30 + int(p[1])*59 + int(p[2])*11) / 100
 			if x < 3 || y < 3 || x >= t.w-3 || y >= t.h-3 {
-				l = 150 // thin frame
+				p = []uint8{dim.R, dim.G, dim.B} // thin frame
 			}
-			t.pix[x*t.h+y] = uint8(l)
+			t.pix[x*t.h+y] = bgra(int(vivid[p[0]]), int(vivid[p[1]]), int(vivid[p[2]]))
 		}
 	}
 	return t
@@ -246,14 +239,41 @@ type frame []uint32 // W*H pixels in the screen's own order
 
 func bgra(r, g, b int) uint32 { return 0xff000000 | uint32(r)<<16 | uint32(g)<<8 | uint32(b) }
 
-// Brightness to green, for plain rows and for scanline rows.
-var tint = func() (t [2][256]uint32) {
-	for l := range t[0] {
-		r, g, b := l*l/420, 8+l*240/255, 3+l*l/330
-		t[0][l], t[1][l] = bgra(r, g, b), bgra(r/3*2, g/3*2, b/3*2)
+// Pictures look like those on an old television: every fourth line is dark, as on the rest of the
+// screen, and every spot shines most in one of the three colours. That takes light away, so vivid
+// adds some first, once, when a picture is loaded.
+var vivid = func() (t [256]uint8) {
+	for l := range t {
+		t[l] = uint8(min(255, 1.2*255*math.Pow(float64(l)/255, 0.85)))
 	}
 	return
 }()
+
+var spotDim = [3]uint32{0x00ffff, 0xff00ff, 0xffff00} // what shines less there
+
+// tubeSpot is a pixel in a column with this spotDim, and tubeLine is what row y makes of it.
+func tubeSpot(p, less uint32) uint32 { return p - p&less>>2&0x3f3f3f }
+
+func tubeLine(p uint32, y int) uint32 {
+	switch y % 4 {
+	case 0:
+		return 0xff000502 | p>>1&0x7f7f7f
+	case 2:
+		return 0xff000803 | p
+	}
+	return 0xff000803 | p - p>>4&0x0f0f0f
+}
+
+// tube puts a picture on the screen that way.
+func tube(img, pic *image.RGBA) {
+	for y := pic.Rect.Min.Y; y < pic.Rect.Max.Y; y++ {
+		for x := pic.Rect.Min.X; x < pic.Rect.Max.X; x++ {
+			p, q := pic.Pix[pic.PixOffset(x, y):], img.Pix[img.PixOffset(x, y):]
+			c := tubeLine(tubeSpot(bgra(int(vivid[p[0]]), int(vivid[p[1]]), int(vivid[p[2]])), spotDim[x%3]), y)
+			q[0], q[1], q[2] = uint8(c>>16), uint8(c>>8), uint8(c)
+		}
+	}
+}
 
 func scan(y int) int {
 	if y%4 == 0 {
@@ -300,28 +320,23 @@ func parallel(n int, do func(from, to int)) {
 	wg.Wait()
 }
 
-// The covers live in rows bandTop..bandTop+bandH. They are drawn as brightness only,
-// one screen column after another, which suits both the shape and the CPU cache.
-const bandTop, bandH = 104, 472
+// The covers live in rows bandTop..bandTop+bandH. They are drawn
+// one screen column after another, which suits the shape, in strips that fit the CPU cache.
+const bandTop, bandH, stripW = 104, 472, 16
 
-type band []uint8
+type band [stripW * bandH]uint32
 
-// drawCover draws the part between two columns of a cover p places from the middle.
-func (f band) drawCover(t *cover, p float64, from, to int) {
+// drawCover draws the part of a cover p places from the middle that is in the strip from this column on.
+func (f *band) drawCover(t *photo, p float64, from int) {
 	a := math.Max(-1, math.Min(1, p))
 	xo := a*265 + (p-a)*88
 	z0 := depth + math.Abs(a)*190
 	sin, cos := math.Sincos(a * 65 * math.Pi / 180)
-	light := int(256 * (1 - 0.42*math.Abs(a)) * math.Max(0, 1-math.Max(0, math.Abs(p)-3)*0.2))
-
-	var shade [256]uint8
-	for l := range shade {
-		shade[l] = uint8(l * light >> 8)
-	}
+	light := uint32(256 * (1 - 0.42*math.Abs(a)) * math.Max(0, 1-math.Max(0, math.Abs(p)-3)*0.2))
 	half := float64(t.w) / 2
 	edge := func(u float64) float64 { return W/2 + depth*(xo+u*cos)/(z0-u*sin) }
 	x0, x1 := edge(-half), edge(half)
-	for x := max(from, int(math.Ceil(x0))); x < min(to, int(math.Ceil(x1))); x++ {
+	for x := max(from, int(math.Ceil(x0))); x < min(from+stripW, int(math.Ceil(x1))); x++ {
 		s := (float64(x) - W/2) / depth
 		u := (s*z0 - xo) / (cos + s*sin)
 		col := int(u + half)
@@ -335,38 +350,41 @@ func (f band) drawCover(t *cover, p float64, from, to int) {
 		dv := int(65536 / scale)
 		y := max(0, int(math.Ceil(top)))
 		v := int((float64(y) - top) * 65536 / scale)
-		dst := f[x*bandH+y : (x+1)*bandH]
+		dst := f[(x-from)*bandH+y : (x-from+1)*bandH]
 		n := min(len(dst), (t.h<<16-v+dv-1)/dv)
 		for i := range dst[:n] {
-			dst[i] = shade[src[v>>16]]
+			dst[i] = dimmed(src[v>>16], light)
 			v += dv
 		}
 		dst = dst[n:]
 		v = (t.h - 1) << 16
 		for i := range dst[:min(90, len(dst), v/dv)] { // reflection
-			dst[i] = uint8(int(shade[src[v>>16]]) * (90 - i) >> 8)
+			dst[i] = dimmed(src[v>>16], light*uint32(90-i)>>8)
 			v -= dv
 		}
 	}
 }
 
-// paint turns the band into green pixels, eight rows at a time.
-func (f band) paint(page []uint32) {
-	parallel(bandH/8, func(from, to int) {
-		var rows [8][W]uint32
-		for g := from * 8; g < to*8; g += 8 {
-			for x := 0; x < W; x++ {
-				c := f[x*bandH+g:][:8]
-				// bandTop is a multiple of 4, so rows 0 and 4 are the scanlines
-				rows[0][x], rows[4][x] = tint[1][c[0]], tint[1][c[4]]
-				rows[1][x], rows[2][x], rows[3][x] = tint[0][c[1]], tint[0][c[2]], tint[0][c[3]]
-				rows[5][x], rows[6][x], rows[7][x] = tint[0][c[5]], tint[0][c[6]], tint[0][c[7]]
-			}
-			for i := range rows {
-				copy(page[(bandTop+g+i)*W:], rows[i][:])
-			}
+// dimmed is a pixel at a of 256 parts of its brightness.
+func dimmed(p, a uint32) uint32 {
+	return (p&0xff00ff*a>>8)&0xff00ff | (p&0xff00*a>>8)&0xff00
+}
+
+// paint puts the strip on the page, through the tube, four rows at a time.
+func (f *band) paint(page []uint32, from int) {
+	var rows [4][stripW]uint32
+	for y := 0; y < bandH; y += 4 { // bandTop is a multiple of 4 too
+		for i := range stripW {
+			c, less := (*[4]uint32)(f[i*bandH+y:]), spotDim[(from+i)%3]
+			rows[0][i] = tubeLine(tubeSpot(c[0], less), 0)
+			rows[1][i] = tubeLine(tubeSpot(c[1], less), 1)
+			rows[2][i] = tubeLine(tubeSpot(c[2], less), 2)
+			rows[3][i] = tubeLine(tubeSpot(c[3], less), 3)
 		}
-	})
+		for i := range rows {
+			copy(page[(bandTop+y+i)*W+from:], rows[i][:])
+		}
+	}
 }
 
 func pathName(s string) string {
@@ -379,9 +397,9 @@ type browser struct {
 	sel        []int // chosen game on each shelf
 	pos        float64
 	art        *covers
-	back       frame // everything except the covers
-	buf        band
-	version    int // goes up when the text changes
+	back       frame   // everything except the covers
+	buf        [4]band // one for each core
+	version    int     // goes up when the text changes
 	backFor    [2]int
 	backBat    status
 	captions   chan caption
@@ -389,7 +407,7 @@ type browser struct {
 }
 
 func newBrowser(gs []game) *browser {
-	b := &browser{shelves: loadShelves(gs), art: newCovers(), back: make(frame, W*H), buf: make(band, W*bandH), backFor: [2]int{-1, -1}, captions: make(chan caption, 64)}
+	b := &browser{shelves: loadShelves(gs), art: newCovers(), back: make(frame, W*H), backFor: [2]int{-1, -1}, captions: make(chan caption, 64)}
 	b.sel = make([]int, len(b.shelves))
 	return b
 }
@@ -500,7 +518,7 @@ func (b *browser) draw(bat status, page []uint32, have int) int {
 	gs := b.shelves[b.at].games
 	mid := int(math.Round(b.pos))
 	type placed struct {
-		t *cover
+		t *photo
 		p float64
 	}
 	var row []placed // far ones first, so near ones cover them
@@ -514,13 +532,16 @@ func (b *browser) draw(bat status, page []uint32, have int) int {
 			}
 		}
 	}
-	parallel(W, func(from, to int) {
-		clear(b.buf[from*bandH : to*bandH])
-		for _, c := range row {
-			b.buf.drawCover(c.t, c.p, from, to)
+	parallel(len(b.buf), func(core, _ int) {
+		strip, n := &b.buf[core], W/len(b.buf)
+		for x := core * n; x < (core+1)*n; x += stripW {
+			clear(strip[:])
+			for _, c := range row {
+				strip.drawCover(c.t, c.p, x)
+			}
+			strip.paint(page, x)
 		}
 	})
-	b.buf.paint(page)
 	if have != b.version {
 		copy(page[:bandTop*W], b.back)
 		copy(page[(bandTop+bandH)*W:], b.back[(bandTop+bandH)*W:])

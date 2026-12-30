@@ -2,6 +2,7 @@ package main
 
 import (
 	"image"
+	"image/color"
 	"image/jpeg"
 	"os"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/image/draw"
 	"golang.org/x/image/font/gofont/gomonobold"
 	"golang.org/x/image/font/opentype"
 )
@@ -137,5 +139,28 @@ func TestButtonsHere(t *testing.T) {
 		case <-late:
 			t.Fatal("nothing from", dev)
 		}
+	}
+}
+
+func TestTubeKeepsColours(t *testing.T) {
+	pic := image.NewRGBA(image.Rect(0, 0, 12, 12))
+	draw.Draw(pic, pic.Rect, image.NewUniform(color.RGBA{200, 40, 0, 255}), image.Point{}, draw.Src)
+	img := image.NewRGBA(pic.Rect)
+	tube(img, pic)
+	var sum [4][3]int
+	for y := range 12 {
+		for x := range 12 {
+			for c := range 3 {
+				sum[y%4][c] += int(img.Pix[img.PixOffset(x, y)+c])
+			}
+		}
+	}
+	for y, s := range sum {
+		if s[0] < 3*s[1] || s[1] < 2*s[2] {
+			t.Error("line", y, "is no longer orange:", s)
+		}
+	}
+	if sum[0][0]*10 > sum[2][0]*6 {
+		t.Error("no dark lines")
 	}
 }
