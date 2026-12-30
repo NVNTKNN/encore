@@ -102,7 +102,7 @@
  	}
  
  	// Coming back from a game: note how long it lasted.
-@@ -1003,28 +1006,24 @@
+@@ -1003,29 +1006,24 @@
  	auto := filepath.Join(root, ".userdata/shared/.minui/auto_resume.txt")
  	if rom := strings.TrimPrefix(readStr(auto), "/Roms/"); rom != "" {
  		os.Remove(auto)
@@ -120,10 +120,11 @@
  		os.Exit(exitAllGames)
  	}
  	ch := make(chan event, 64)
--	go readEvents("/dev/input/event3", ch) // buttons
--	go readEvents("/dev/input/event1", ch) // power
--	go readEvents("/dev/input/event0", ch) // volume
--	go watchCable(ch)                      // earphones on the USB-C port
+-	devices := readStr("/proc/bus/input/devices")
+-	go readEvents(inputNamed(devices, "TRIMUI Player1", "event3"), ch) // buttons
+-	go readEvents(inputNamed(devices, "axp2202-pek", "event1"), ch)    // power
+-	go readEvents(inputNamed(devices, "sunxi-keyboard", "event0"), ch) // volume
+-	go watchCable(ch)                                                  // earphones on the USB-C port
 +	go demo(scr, ch)
  	in := &input{ch: ch, last: time.Now(), music: sideSwitchOn()}
  	songs := &player{}

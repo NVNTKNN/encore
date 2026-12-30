@@ -581,6 +581,17 @@ type event struct {
 	val       int32
 }
 
+// inputNamed finds a set of buttons by its name: the numbers move up when earphones are plugged in
+// at power-on. usual is where it is without them.
+func inputNamed(devices, name, usual string) string {
+	for _, d := range strings.Split(devices, "\n\n") {
+		if ev := eventName.FindString(d); ev != "" && strings.Contains(d, `Name="`+name+`"`) {
+			return "/dev/input/" + ev
+		}
+	}
+	return "/dev/input/" + usual
+}
+
 func readEvents(dev string, ch chan<- event) {
 	f, err := os.Open(dev)
 	if err != nil {
@@ -1025,10 +1036,11 @@ func main() {
 		os.Exit(exitAllGames)
 	}
 	ch := make(chan event, 64)
-	go readEvents("/dev/input/event3", ch) // buttons
-	go readEvents("/dev/input/event1", ch) // power
-	go readEvents("/dev/input/event0", ch) // volume
-	go watchCable(ch)                      // earphones on the USB-C port
+	devices := readStr("/proc/bus/input/devices")
+	go readEvents(inputNamed(devices, "TRIMUI Player1", "event3"), ch) // buttons
+	go readEvents(inputNamed(devices, "axp2202-pek", "event1"), ch)    // power
+	go readEvents(inputNamed(devices, "sunxi-keyboard", "event0"), ch) // volume
+	go watchCable(ch)                                                  // earphones on the USB-C port
 	in := &input{ch: ch, last: time.Now(), music: sideSwitchOn()}
 	songs := &player{}
 	var box *jukebox

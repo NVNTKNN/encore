@@ -106,3 +106,36 @@ func TestCoverJPG(t *testing.T) {
 		t.Error("the cover was not used")
 	}
 }
+
+func TestInputNamed(t *testing.T) {
+	const early = "N: Name=\"Apple, Inc. EarPods\"\nH: Handlers=kbd event2 \n\n"
+	const jack = "N: Name=\"audiocodec sunxi Audio Jack\"\nH: Handlers=kbd event3 \n\n"
+	const pad = "N: Name=\"TRIMUI Player1\"\nH: Handlers=kbd js0 event4 \n"
+	if d := inputNamed(early+jack+pad, "TRIMUI Player1", "event3"); d != "/dev/input/event4" {
+		t.Error("earphones in at power-on:", d)
+	}
+	if d := inputNamed("", "TRIMUI Player1", "event3"); d != "/dev/input/event3" {
+		t.Error("no list:", d)
+	}
+}
+
+// On the Brick: go test -c, then run it there with BUTTONS=1 and press A within 20 seconds.
+func TestButtonsHere(t *testing.T) {
+	if os.Getenv("BUTTONS") == "" {
+		t.Skip("only on the Brick")
+	}
+	dev := inputNamed(readStr("/proc/bus/input/devices"), "TRIMUI Player1", "event3")
+	ch := make(chan event, 64)
+	go readEvents(dev, ch)
+	for late := time.After(20 * time.Second); ; {
+		select {
+		case e := <-ch:
+			if e.typ == 1 && e.code == 305 {
+				t.Log("A arrived from", dev)
+				return
+			}
+		case <-late:
+			t.Fatal("nothing from", dev)
+		}
+	}
+}

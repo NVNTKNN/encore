@@ -5,7 +5,13 @@ INSTALL
 2. Copy both folders, "Encore.pak" and "Encore at Power-On.pak",
    into Tools/tg5040 on the card. Copy only these two folders in.
    Do not replace the Tools folder itself.
-3. Put the card back. On the Brick, open Tools, then Encore.
+3. Put the card back. On the Brick, open Tools, Settings, FN switch and
+   set "Volume when toggled" to "Unchanged". Otherwise the side switch
+   mutes the music.
+4. Open Tools, then Encore.
+
+Setting up a brand new Brick? Every step is here:
+https://github.com/NVNTKNN/encore/blob/main/SETUP.md
 
 START WITH THE BRICK
 Open "Encore at Power-On" in Tools once. From then on, Encore opens at

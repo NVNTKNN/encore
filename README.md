@@ -29,17 +29,18 @@ Encore turns a [TrimUI Brick](https://www.trimui.com) into a game console and a 
 
 ## Install
 
-For a TrimUI Brick with NextUI 6.14.0. Not tried on anything else.
+**New Brick, or never installed anything on it? Follow [SETUP.md](SETUP.md)**, from an empty card to Encore at power-on.
 
-1. Download the zip from [Releases](https://github.com/NVNTKNN/encore/releases) and unpack it.
+If you already have NextUI (tried on 6.14.0):
+
+1. Download the zip from [Releases](https://github.com/NVNTKNN/encore/releases/latest) and unpack it.
 2. Copy `Encore.pak` and `Encore at Power-On.pak` into `Tools/tg5040` on the card. Copy the two folders in; do not replace `Tools` itself.
-3. On the Brick, open **Tools**, then **Encore**.
-
-To have it open at power-on, start **Encore at Power-On** once. Start it again to go back to the NextUI menu.
+3. On the Brick, open **Tools > Settings > FN switch** and set **Volume when toggled** to **Unchanged**. Otherwise the side switch mutes the music.
+4. Open **Tools > Encore**. To have it open at power-on, start **Encore at Power-On** once. Start it again to undo that.
 
 ## Build
 
-`./release.sh v1.0.0` makes the same zip in `dist/`. It needs Go.
+`./release.sh <version>` makes the zip in `dist/`. It needs Go.
 
 ## Tests
 
