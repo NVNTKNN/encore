@@ -27,12 +27,22 @@ var (
 )
 
 // cable is the number of the USB sound card in use, or "".
-func cable() string {
-	s := sink()
+func cable() string { return cardIn(sink()) }
+
+func cardIn(s string) string {
 	if m := cardLine.FindStringSubmatch(s); m != nil && !address.MatchString(s) {
 		return m[1]
 	}
 	return ""
+}
+
+// device names the sound card for a sink. The Brick's "default" is card 1 whenever there is one,
+// and with earphones in at power-on that is its own speaker.
+func device(sink string) string {
+	if card := cardIn(sink); card != "" {
+		return "plughw:" + card
+	}
+	return "default"
 }
 
 // cableButtons finds the USB device with a play button in /proc/bus/input/devices.

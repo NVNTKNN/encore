@@ -857,6 +857,16 @@ Simple mixer control 'Headset',1
 	}
 }
 
+func TestSoundDevice(t *testing.T) {
+	usb := "pcm.!default {\n    type hw\n    card 0\n}\n"
+	bt := "defaults.bluealsa.device \"AA:BB:CC:DD:EE:0F\"\n\npcm.!default {\n    type plug\n}\n"
+	for sink, want := range map[string]string{usb: "plughw:0", bt: "default", "": "default"} {
+		if d := device(sink); d != want {
+			t.Fatal(sink, d)
+		}
+	}
+}
+
 func TestCableKeys(t *testing.T) {
 	keys, ch, end := make(chan event), make(chan event, 9), make(chan bool)
 	var volume []string

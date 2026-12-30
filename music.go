@@ -299,7 +299,8 @@ func (p *player) stream(run int) {
 	}
 	defer w.Close()
 	syscall.Syscall(syscall.SYS_FCNTL, w.Fd(), 1031, 16384) // F_SETPIPE_SZ: a short queue keeps the clock honest
-	out := exec.Command("aplay", "-q", "-t", "raw", "-f", "S16_LE", "-r", "48000", "-c", "2")
+	to := sink()
+	out := exec.Command("aplay", "-q", "-D", device(to), "-t", "raw", "-f", "S16_LE", "-r", "48000", "-c", "2")
 	out.Stdin = r
 	ok := p.own(run, out)
 	r.Close()
@@ -308,11 +309,11 @@ func (p *player) stream(run int) {
 	}
 	defer out.Wait()
 	tune := tuned()
-	go p.follow(run, tune)
+	go p.follow(run, tune, to)
 	const delay = 0.25 // sound still waiting in the pipe and in aplay
 	buf := make([]byte, bytesPerSec/10)
 	wait := 150 * time.Millisecond
-	if address.MatchString(sink()) {
+	if address.MatchString(to) {
 		wait += 200 * time.Millisecond // the headphones are later
 	}
 	for {
@@ -387,8 +388,8 @@ func sink() string { return readStr(filepath.Join(root, ".userdata/tg5040/.asoun
 
 // follow moves the music to headphones when they connect, and pauses when they leave.
 // Something put in the round socket, or taken out, only changes the tuning.
-func (p *player) follow(run int, tune *tuning) {
-	for was := sink(); ; {
+func (p *player) follow(run int, tune *tuning, was string) {
+	for {
 		time.Sleep(time.Second)
 		p.mu.Lock()
 		over := p.run != run

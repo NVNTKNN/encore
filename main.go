@@ -830,7 +830,11 @@ func queue(rom, slot string) bool { // rom: path under Roms
 	}
 	os.WriteFile("/tmp/resume_slot.txt", []byte(slot), 0o644)
 	exec.Command("gametimectl.elf", "start", full).Run()
-	return os.WriteFile("/tmp/next", []byte(quote(emu)+" "+quote(full)), 0o644) == nil
+	cmd := quote(emu) + " " + quote(full)
+	if s := sink(); cardIn(s) != "" {
+		cmd = "AUDIODEV=" + device(s) + " " + cmd // NextUI drops this when the earphones come out
+	}
+	return os.WriteFile("/tmp/next", []byte(cmd), 0o644) == nil
 }
 
 func addRecent(g game) {

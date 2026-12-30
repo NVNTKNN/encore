@@ -144,6 +144,7 @@ From inside Encore, NextUI is always there: press the **TrimUI** button, then ch
 | "No music on the card yet" | Step 5: artist folder, then album folder |
 | "Installing..." stays on the screen after a NextUI update | Get Encore 1.0.2 or newer. Until then, restart once more |
 | The buttons do nothing with USB-C earphones in | Get Encore 1.0.1 or newer |
+| Sound comes from the Brick, or games are silent, with USB-C earphones in at power-on | Get Encore 1.0.3 or newer. Until then, take them out and restart, then plug them in |
 | Anything else | [Open an issue](https://github.com/NVNTKNN/encore/issues) and add the file `.userdata/tg5040/logs/pick.txt` from the card |
 
 ## Where these steps come from
