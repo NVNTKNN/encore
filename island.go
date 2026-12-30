@@ -35,7 +35,8 @@ var isleBox = image.Rect(222, 0, 802, 104) // the island never leaves this
 type note struct {
 	kind        int
 	title, line string
-	busy        bool // still going on
+	busy        bool                                          // still going on
+	icon        func(img *image.RGBA, x, y int, c color.RGBA) // instead of headphones
 }
 
 // nowSong is what the island shows while it rests in music mode.
@@ -268,7 +269,11 @@ func (is *island) draw(img *image.RGBA) {
 		return
 	}
 	if is.kind == islePhones {
-		phonesIcon(img, x+42, mid, c(main))
+		icon := is.n.icon
+		if icon == nil {
+			icon = phonesIcon
+		}
+		icon(img, x+42, mid, c(main))
 		text(img, big, c(main), x+74, mid-5, cutTo(big, is.n.title, int(fullW)-74-28))
 		line, tone := is.n.line, quiet
 		if is.n.busy {

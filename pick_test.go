@@ -195,7 +195,7 @@ func TestAlbums(t *testing.T) {
 		}
 		t.Log(a.artist, "|", a.title, "|", a.year, "|", len(a.tracks))
 	}
-	if len(as) != 29 || n != 298 || len(shuffled(as)) != 298 {
+	if len(as) != 29 || n != 298 || len(everySong(as)) != 298 {
 		t.Fatalf("%d albums, %d songs", len(as), n)
 	}
 }
@@ -218,6 +218,77 @@ func TestPlayerSkips(t *testing.T) {
 	p.skip(1)
 	if p.at != 2 {
 		t.Fatal(p.at)
+	}
+}
+
+func TestOrder(t *testing.T) {
+	al := &album{}
+	for i := range 40 {
+		al.tracks = append(al.tracks, track{path: fmt.Sprint(i), album: al})
+	}
+	p := &player{}
+	p.load(al.tracks, 7, 12)
+	p.toggleShuffle()
+	if p.at != 0 || p.queue[0].path != "7" || p.pos != 12 {
+		t.Fatal("the song that is on should go on")
+	}
+	seen := map[string]bool{}
+	same := 0
+	for i, tr := range p.queue {
+		seen[tr.path] = true
+		if tr.path == al.tracks[i].path {
+			same++
+		}
+	}
+	if len(seen) != 40 || same > 20 || al.tracks[0].path != "0" || al.tracks[7].path != "7" {
+		t.Fatal("not mixed, or the album itself was", len(seen), same)
+	}
+	p.skip(1)
+	on := p.queue[p.at].path
+	p.toggleShuffle()
+	if p.queue[p.at].path != on || fmt.Sprint(p.at) != on {
+		t.Fatal("not back in order", p.at, on)
+	}
+
+	// the ends of songs
+	p.load(al.tracks[:3], 2, 0)
+	if p.over(true) || p.at != 0 {
+		t.Fatal("should stop after the last")
+	}
+	p.nextLoop()
+	p.load(al.tracks[:3], 2, 0)
+	if !p.over(true) || p.at != 0 {
+		t.Fatal("should start again")
+	}
+	p.sounded = false
+	if !p.over(false) || !p.over(false) || p.over(false) {
+		t.Fatal("songs that cannot be read should not go round for ever")
+	}
+	p.load(al.tracks[:3], 2, 0)
+	p.skip(1)
+	if p.at != 0 {
+		t.Fatal("skip should go round", p.at)
+	}
+	p.skip(-1)
+	if p.at != 2 {
+		t.Fatal("and back", p.at)
+	}
+	p.nextLoop()
+	if !p.over(true) || p.at != 2 {
+		t.Fatal("should play it again")
+	}
+	if p.skip(-1); p.at != 1 {
+		t.Fatal("skip still skips", p.at)
+	}
+
+	// kept for next time
+	p.toggleShuffle()
+	q := &player{}
+	if all := q.recall(p.keep()); !all || !q.shuffle || q.loop != loopOne {
+		t.Fatal(p.keep(), all, q.shuffle, q.loop)
+	}
+	if q := (&player{}); q.recall("") || q.shuffle || q.loop != loopOff {
+		t.Fatal("nothing kept yet")
 	}
 }
 

@@ -171,7 +171,18 @@ func (j *jukebox) drawDisplay(img *image.RGBA, st status) {
 			x -= 28
 		}
 		text(img, soft(aquaTitle), glowOn, showL, 506, clip(aquaTitle, t.title, x-showL-10))
-		text(img, soft(aquaSmall), glowDim, showL, 537, clip(aquaSmall, t.album.artist+"  ·  "+t.album.title, showR-showL))
+		text(img, soft(aquaSmall), glowDim, showL, 537, clip(aquaSmall, t.album.artist+"  ·  "+t.album.title, showR-showL-160))
+		shuffle, loop := j.p.modes()
+		sign := func(x int, key string, icon func(*image.RGBA, int, int, color.RGBA), on bool) {
+			c := glowOff
+			if on {
+				c = glowOn
+			}
+			icon(img, x-14, 529, c)
+			text(img, soft(18), glowDim, x-34-softWidth(18, key), 536, key)
+		}
+		sign(showR, "R2", loopIcon(loop), loop != loopOff)
+		sign(showR-76, "L2", shuffleIcon, shuffle)
 		if t.secs > 0 {
 			long := clock(t.secs)
 			digits(img, showR-digitsWidth(long), 556, long, glowDim)

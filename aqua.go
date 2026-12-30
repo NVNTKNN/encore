@@ -614,7 +614,7 @@ func (j *jukebox) drawSongs() *image.RGBA {
 	if len(a.tracks) > listRows { // where in the list
 		scrollMark(img, image.Rect(989, 112+28, 993, 112+listRows*rowH+16-28), top, listRows, len(a.tracks))
 	}
-	aquaHints(img, [][2]string{{"A", "play"}, {"B", "albums"}, {"L1/R1", "skip"}, startHint(playing)})
+	aquaHints(img, [][2]string{{"A", "play"}, {"B", "albums"}, {"L1/R1", "skip"}, {"L2", "shuffle"}, {"R2", "loop"}, startHint(playing)})
 	return img
 }
 
@@ -635,7 +635,8 @@ func (j *jukebox) refresh(st status) (main, bar, clock bool) {
 	t, pos, playing, _ := j.p.now()
 	key := fmt.Sprint(j.view, j.at, j.song, t.path, playing)
 	if j.view == viewTape {
-		key = fmt.Sprint(t.path, j.p.half(), st)
+		shuffle, loop := j.p.modes()
+		key = fmt.Sprint(t.path, j.p.half(), st, shuffle, loop)
 	}
 	if key != j.seen {
 		j.seen, main = key, true
@@ -859,7 +860,7 @@ func (j *jukebox) run(in *input, scr *screen) int {
 				j.p.play(songs, 0)
 			}
 		case keyX:
-			j.p.play(shuffled(j.albums), 0)
+			j.p.playAll(everySong(j.albums))
 			j.toTape()
 		case keyY:
 			j.toTape()
@@ -868,6 +869,20 @@ func (j *jukebox) run(in *input, scr *screen) int {
 				j.view = j.from
 			} else {
 				j.toTape()
+			}
+		case keyL2, keyR2:
+			var n note
+			if k == keyL2 {
+				j.p.toggleShuffle()
+				on, _ := j.p.modes()
+				n = shuffleNote(on)
+			} else {
+				j.p.nextLoop()
+				_, loop := j.p.modes()
+				n = loopNote(loop)
+			}
+			if j.view != viewTape { // the deck has lights for it
+				scr.isle.tell(n)
 			}
 		case keyL1:
 			j.push(-1)

@@ -4,7 +4,6 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
-	"math/rand"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -184,6 +183,10 @@ const bytesPerSec = 48000 * 4
 type player struct {
 	mu      sync.Mutex
 	queue   []track
+	order   []track // the queue before it was mixed
+	shuffle bool
+	loop    int
+	sounded bool // something could be played since the queue began
 	at      int
 	pos     float64
 	playing bool
@@ -220,7 +223,7 @@ func (p *player) set(do func()) {
 }
 
 func (p *player) play(q []track, at int) {
-	p.set(func() { p.queue, p.at, p.pos, p.playing = q, at, 0, true })
+	p.set(func() { p.put(q, at); p.playing = true })
 }
 
 func (p *player) toggle() { p.set(func() { p.playing = !p.playing && len(p.queue) > 0 }) }
@@ -232,8 +235,10 @@ func (p *player) skip(by int) {
 			p.pos = 0
 			return
 		}
-		if at := p.at + by; at >= 0 && at < len(p.queue) {
+		if at, n := p.at+by, len(p.queue); at >= 0 && at < n {
 			p.at = at
+		} else if p.loop == loopAll && n > 0 {
+			p.at = (at + n) % n
 		}
 		p.pos = 0
 	})
@@ -363,9 +368,8 @@ func (p *player) stream(run int) {
 			return
 		}
 		p.procs = p.procs[:1] // aplay carries on into the next song
-		p.pos = 0
-		if p.at++; p.at == len(p.queue) {
-			p.at, p.playing = 0, false
+		if !p.over(sent > 0) {
+			p.playing = false
 			p.mu.Unlock()
 			w.Close()
 			return
@@ -413,14 +417,6 @@ func (p *player) half() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return len(p.queue) > 1 && p.at >= (len(p.queue)+1)/2
-}
-
-func shuffled(as []*album) (q []track) {
-	for _, a := range as {
-		q = append(q, a.tracks...)
-	}
-	rand.Shuffle(len(q), func(i, j int) { q[i], q[j] = q[j], q[i] })
-	return
 }
 
 func clock(secs float64) string { return fmt.Sprintf("%d:%02d", int(secs)/60, int(secs)%60) }
