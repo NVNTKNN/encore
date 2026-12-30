@@ -131,10 +131,12 @@ type covers struct {
 	got  map[string]*photo
 	want []game
 	wake chan struct{}
+	load func(game) *photo
+	most int // more than this are not kept
 }
 
-func newCovers() *covers {
-	c := &covers{got: map[string]*photo{}, wake: make(chan struct{}, 1)}
+func newCovers(load func(game) *photo) *covers {
+	c := &covers{got: map[string]*photo{}, wake: make(chan struct{}, 1), load: load, most: 100}
 	for i := 0; i < 2; i++ {
 		go c.work()
 	}
@@ -145,7 +147,7 @@ func newCovers() *covers {
 func (c *covers) need(gs []game) {
 	c.mu.Lock()
 	c.want = gs
-	if len(c.got) > 100 {
+	if len(c.got) > c.most {
 		keep := map[string]bool{}
 		for _, g := range gs {
 			keep[g.path] = true
@@ -182,7 +184,7 @@ func (c *covers) work() {
 			if !ok {
 				break
 			}
-			t := loadCover(g)
+			t := c.load(g)
 			c.mu.Lock()
 			c.got[g.path] = t
 			c.mu.Unlock()
@@ -196,20 +198,25 @@ func (c *covers) get(g game) *photo {
 	return c.got[g.path]
 }
 
-func loadCover(g game) *photo {
-	var img *image.RGBA
+// coverPicture is the cover as large as fits in w and h, or nil.
+func coverPicture(g game, wide, high int) (img *image.RGBA) {
 	if f, err := os.Open(g.art()); err == nil {
 		art, err := png.Decode(bufio.NewReader(f))
 		f.Close()
 		if err == nil && art.Bounds().Dx() > 0 && art.Bounds().Dy() > 0 {
-			w, h := coverW, art.Bounds().Dy()*coverW/art.Bounds().Dx()
-			if h > coverH {
-				w, h = art.Bounds().Dx()*coverH/art.Bounds().Dy(), coverH
+			w, h := wide, art.Bounds().Dy()*wide/art.Bounds().Dx()
+			if h > high {
+				w, h = art.Bounds().Dx()*high/art.Bounds().Dy(), high
 			}
 			img = image.NewRGBA(image.Rect(0, 0, max(w, 1), max(h, 1)))
 			draw.ApproxBiLinear.Scale(img, img.Bounds(), art, art.Bounds(), draw.Over, nil)
 		}
 	}
+	return
+}
+
+func loadCover(g game) *photo {
+	img := coverPicture(g, coverW, coverH)
 	if img == nil { // no art: a card with the title on it
 		img = image.NewRGBA(image.Rect(0, 0, 260, 340))
 		draw.Draw(img, img.Bounds(), image.NewUniform(color.RGBA{2, 30, 14, 255}), image.Point{}, draw.Src)
@@ -220,7 +227,7 @@ func loadCover(g game) *photo {
 		}
 	}
 	b := img.Bounds()
-	t := &photo{b.Dx(), b.Dy(), make([]uint32, b.Dx()*b.Dy())}
+	t := &photo{w: b.Dx(), h: b.Dy(), pix: make([]uint32, b.Dx()*b.Dy())}
 	for x := 0; x < t.w; x++ {
 		for y := 0; y < t.h; y++ {
 			p := img.Pix[y*img.Stride+x*4:]
@@ -407,7 +414,7 @@ type browser struct {
 }
 
 func newBrowser(gs []game) *browser {
-	b := &browser{shelves: loadShelves(gs), art: newCovers(), back: make(frame, W*H), backFor: [2]int{-1, -1}, captions: make(chan caption, 64)}
+	b := &browser{shelves: loadShelves(gs), art: newCovers(loadCover), back: make(frame, W*H), backFor: [2]int{-1, -1}, captions: make(chan caption, 64)}
 	b.sel = make([]int, len(b.shelves))
 	return b
 }
@@ -655,7 +662,7 @@ func (b *browser) run(in *input, scr *screen) (g game, key int) {
 			redraw = true
 		case keyRedraw:
 			redraw = true
-		case keyA, keyB, keyStart, keyMenu, keyMode, keyPowerOff:
+		case keyA, keyB, keyY, keyStart, keyMenu, keyMode, keyPowerOff:
 			if frames > 0 {
 				fmt.Fprintf(os.Stderr, "shelf: %d frames, %v each\n", frames, busy/time.Duration(frames))
 			}

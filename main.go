@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -443,7 +444,7 @@ func render(g game, reason, genre string, st status) *image.RGBA {
 	}
 	text(img, face(small), dim, x, y+8, g.system())
 
-	hints(img, baseline, [][2]string{{"[A]", "play"}, {"[Right]", "another"}, {"[L2/R2]", "genre"}, {"[Start]", "browse"}})
+	hints(img, baseline, [][2]string{{"[A]", "play"}, {"[Right]", "another"}, {"[L2/R2]", "genre"}, {"[Y]", "years"}, {"[Start]", "browse"}})
 
 	scanlines(img)
 	if pic != nil {
@@ -875,6 +876,9 @@ func main() {
 	shot := flag.String("shot", "", "write one card to this PNG and exit")
 	card := flag.Int("card", 0, "which game to draw with -shot")
 	shelfShot := flag.String("shelf", "", "with -shot: draw this shelf instead, -card places along it")
+	yearShot := flag.Int("year", 0, "with -shot: the timeline at this year, -card places along it")
+	warmShot := flag.Float64("warm", 0, "with -year: this far, 0 to 1, into colour")
+	powerShot := flag.Float64("power", 0, "with -year: this far, 0 to 1, to switched off")
 	isleShot := flag.String("island", "", "with -shot: volume, light, warm or phones on top")
 	swapShot := flag.Float64("swap", -1, "with -music tape: this far, 0 to 1, into changing the cassette")
 	growShot := flag.Float64("grow", -1, "with -music tape: this far, 0 to 1, from the island to the cassette")
@@ -958,6 +962,29 @@ func main() {
 			dive(fr, bootLogo(), slices.Clone(fr), *bootShot)
 		}
 		writeFrame(*shot, fr, *isleShot, j.nowSong)
+		return
+	}
+	if *yearShot != 0 {
+		l := newTimeline(loadShelves(p.games))
+		l.era = eraOf(*yearShot)
+		if l.empty() {
+			return
+		}
+		l.sel[l.era] = min(sort.SearchInts(l.when[l.era], *yearShot)+*card, len(l.games[l.era])-1)
+		l.pos, l.warm, l.warmOf = float64(l.sel[l.era])+*pos, *warmShot, l.sel[l.era]
+		l.askForCovers()
+		for l.art[l.era].loading() {
+			time.Sleep(10 * time.Millisecond)
+		}
+		l.settle(statusNow())
+		fr := make([]uint32, W*H)
+		l.draw(fr, 0)
+		if *powerShot > 0 {
+			t, dark := l.sets[l.era](), make([]uint32, W*H)
+			t.dark(dark)
+			t.power(fr, slices.Clone(fr), dark, *powerShot)
+		}
+		writeFrame(*shot, fr, *isleShot, nil)
 		return
 	}
 	if *shelfShot != "" {
@@ -1047,6 +1074,8 @@ func main() {
 	songs := &player{}
 	var box *jukebox
 	inMenu := false
+	var decades *timeline
+	inYears := false // on its screen
 	glows := newLights()
 	songs.heard = glows.hear
 	scr.isle = &island{ch: ch, song: func() nowSong { return box.nowSong() }}
@@ -1063,6 +1092,8 @@ func main() {
 		g := glow{true, false, ledGreen}
 		if in.music && box != nil {
 			g = box.glow()
+		} else if inYears {
+			g.c = decades.lamp()
 		}
 		if statusNow().low() {
 			g = glow{}
@@ -1219,6 +1250,39 @@ func main() {
 		}
 	}
 
+	// years shows the timeline, at a game if one is given. It reports whether the user went back.
+	years := func(rom string) bool {
+		if decades == nil {
+			decades = newTimeline(loadShelves(p.games))
+		}
+		if decades.goTo(rom); decades.empty() {
+			return true
+		}
+		for {
+			inYears = true
+			g, k := decades.run(in, scr)
+			inYears = false
+			switch k {
+			case keyA:
+				os.WriteFile(placeFile, []byte(timelineName+"\t"+g.path), 0o644)
+				play(g)
+			case keyMenu:
+				menu(timelineName+"\t"+g.path, renderMenu)
+				if in.music {
+					return false
+				}
+			case keyMode:
+				return false
+			case keyB, keyY:
+				os.Remove(placeFile)
+				return true
+			case keyStart:
+				leave(exitAllGames)
+			case keyPowerOff:
+				leave(exitPowerOff)
+			}
+		}
+	}
 	var shelves *browser
 	browse := func() {
 		if shelves == nil {
@@ -1240,6 +1304,10 @@ func main() {
 				}
 			case keyMode:
 				return
+			case keyY:
+				if !years(g.path) {
+					return
+				}
 			case keyB:
 				os.Remove(placeFile)
 				return
@@ -1319,7 +1387,11 @@ func main() {
 		}
 		if back {
 			back = false
-			browse()
+			if name, rom, _ := strings.Cut(readStr(placeFile), "\t"); name == timelineName {
+				years(rom)
+			} else {
+				browse()
+			}
 			if !in.music {
 				show()
 			}
@@ -1334,6 +1406,11 @@ func main() {
 			play(p.games[p.seq[p.at]])
 		case keyStart:
 			browse()
+			if !in.music {
+				show()
+			}
+		case keyY:
+			years(p.games[p.seq[p.at]].path)
 			if !in.music {
 				show()
 			}

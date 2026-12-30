@@ -100,7 +100,7 @@ func TestGenreButtons(t *testing.T) {
 	if len(seen) != 10 || p.genre != "" {
 		t.Fatalf("10 presses visited %v and ended on %q", seen, p.genre)
 	}
-	b := &browser{shelves: loadShelves(p.games), art: newCovers()}
+	b := &browser{shelves: loadShelves(p.games), art: newCovers(loadCover)}
 	b.sel = make([]int, len(b.shelves))
 	var names []string
 	for range 12 {

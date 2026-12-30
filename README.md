@@ -11,7 +11,11 @@ Encore turns a [TrimUI Brick](https://www.trimui.com) into a game console and a 
 
 ## Games
 
-- **A** plays, **Right** shows another, **L2/R2** change the genre, **Start** opens a shelf of covers.
+- **A** plays, **Right** shows another, **L2/R2** change the genre, **Start** opens a shelf of covers. **Y** opens the timeline.
+- **The timeline** has every game by the year it came out, on a screen of its time: a black and white television, a green monitor, a colour television, an early colour LCD and a flat screen. **Up/Down** go through the years, **Left/Right** through the games, **L2/R2** change the screen.
+
+<img src="docs/timeline.jpg" width="820" alt="The start screen and the timeline on its five screens">
+
 - It suggests the games on your card. `games.txt` has a line of text for about a hundred of them; if 20 or more of those exact files are on the card, only they are suggested.
 
 ## Music

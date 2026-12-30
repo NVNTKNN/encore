@@ -295,6 +295,7 @@ func (j *jukebox) glow() glow {
 type photo struct {
 	w, h int
 	pix  []uint32 // column by column
+	full []uint32 // the same in colour, on screens without it
 }
 
 func (a *album) picture() *image.RGBA {
@@ -318,7 +319,7 @@ func (a *album) picture() *image.RGBA {
 }
 
 func columns(img *image.RGBA) *photo {
-	t := &photo{img.Rect.Dx(), img.Rect.Dy(), make([]uint32, img.Rect.Dx()*img.Rect.Dy())}
+	t := &photo{w: img.Rect.Dx(), h: img.Rect.Dy(), pix: make([]uint32, img.Rect.Dx()*img.Rect.Dy())}
 	for x := 0; x < t.w; x++ {
 		for y := 0; y < t.h; y++ {
 			p := img.Pix[y*img.Stride+x*4:]

@@ -167,3 +167,59 @@ func BenchmarkShelfFrame(b *testing.B) {
 		s.draw(status{}, page, s.version)
 	}
 }
+
+func BenchmarkEraFrame(b *testing.B) { // while flipping
+	l := newTimeline(loadShelves(loadGames()))
+	for e, name := range []string{"bw", "green", "colour", "lcd", "flat"} {
+		l.era = e
+		if l.empty() {
+			continue
+		}
+		b.Run(name, func(b *testing.B) {
+			l.sel[e] = min(6, len(l.games[e])-1)
+			for l.askForCovers(); l.art[e].loading(); {
+				time.Sleep(20 * time.Millisecond)
+			}
+			l.settle(status{pct: 50})
+			page := make([]uint32, W*H)
+			l.draw(page, 0)
+			b.ResetTimer()
+			for i := range b.N {
+				l.pos = min(3+float64(i%100)/20, float64(len(l.games[e])-1))
+				l.draw(page, l.version)
+			}
+		})
+	}
+}
+
+func BenchmarkEraMake(b *testing.B) {
+	for range b.N {
+		newTV(colour)
+	}
+}
+
+func BenchmarkEraWords(b *testing.B) {
+	t := newTV(colour)
+	b.ResetTimer()
+	for range b.N {
+		t.caption(footRect, &saying{colour, 1992, true, "Contra III: The Alien Wars", "Super Nintendo", 1977, 2012})
+	}
+}
+
+func BenchmarkEraOff(b *testing.B) {
+	t, page, on, off := newTV(colour), make([]uint32, W*H), make([]uint32, W*H), make([]uint32, W*H)
+	b.ResetTimer()
+	for i := range b.N {
+		t.power(page, on, off, float64(i%50)/50)
+	}
+}
+
+func BenchmarkEraDevelop(b *testing.B) {
+	t, gs := newTV(green1), loadGames()
+	b.ResetTimer()
+	for i := range b.N {
+		t.develop(gs[i%len(gs)])
+	}
+}
+
+func BenchmarkEraBook(b *testing.B) { newTimeline(loadShelves(loadGames())) }

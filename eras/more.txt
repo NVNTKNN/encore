@@ -1,0 +1,108 @@
+#A2600
+1981 missilecommand warlords
+1977 combat
+1978 slotracers breakout
+1980 bridge adventure spaceinvaders
+1980 mazecrazeagameofcopsnrobbers
+1982 amidar carnival chinasyndrome commandoraid communistmutantsfromspace cosmiccreeps cosmicswarm crossforce cryptsofchaos dragonstomper eggomania encounteratl5 entombed frogsandflies gopher gorf guardian hauntedhouse locknchase marauder mousetrap phoenix sneaknpeek pitfall pacman donkeykong frogger defender berzerk starmaster atlantis
+1983 blueprint buckrogersplanetofzoom chasethechuckwagon condorattack cookiemonstermunch crackpots crashdive enduro frankensteinsmonster frostbite gravitar jamesbond007 masterbuilder spitfireattack startrekstrategicoperationssimulator stronghold swordquestfireworld centipede mspacman hero keystonekapers moonpatrol junglehunt
+1984 alphabeamwithernie cosmiccommuter crystalcastles froggeriithreeedeep gremlins swordquestwaterworld tapper
+1989 darkchambers doubledunk offthewall
+1992 aciddrop
+#A7800
+1987 foodfight
+1989 impossiblemission
+1990 motorpsycho scrapyarddog
+#DC
+1999 houseofthedead2 powerstone soulcalibur
+2000 powerstone2 virtuatennissegaprofessionaltennis
+2001 cosmicsmash
+2002 ikaruga
+#FBN
+1989 ffight
+1991 sf2
+1993 dino
+1994 samsho2 wjammers
+1995 pulstar
+1996 19xx ddsom
+1998 blazstar kof98 mvsc
+1999 garou mslugx
+2000 1944 mslug3
+2001 progear
+2002 kof2002
+#FC
+1986 kidicarus
+1988 gevara
+1991 doubledragon3 ninjaryuukenden3 rockman4 takahashimeijinnoboukenjima4
+1992 internationalcricket
+1994 flintstones2
+#GB
+1989 alleyway
+1990 playactionfootball
+1991 davidcranestherescueofprincessblobettestarringaboyandhisblob doubledragonii ninjagaidenshadow ragingfighter shadowwarriors teenagemutantninjaturtlesbackfromthesewers
+1992 qbertforgameboy superbattletankwarinthegulf
+1993 flintstoneskingrocktreasureisland kiddracula zeldalinksawakening
+1994 alienolympics bombermangb
+1995 madden96
+1996 fushiginodungeonfuurainoshirengbtsukikagemuranokaibutsu
+1997 legendoftheriverking turokbattleofthebionosaurs
+1998 jamesbond007 oddworldadventures pocketcamera
+#GBA
+2001 alienatorsevolutioncontinues xmenreignofapocalypse
+2002 breathoffire2 kingoffightersex1 superrobottaisenog1
+2003 gtadvanced3proconceptracing megamannetworkbattle3whiteversion swordofmana
+2004 acinggearsadvance itsmrpants tythetasmaniantiger2bushrescue zeldatheminishcap
+2005 icenine
+#GBC
+1998 frogger1 gexenterthegecko
+1999 arcadehitsmoonpatrolspyhunter earthwormjimmenace2thegalaxy joustdefender pongthenextlevel yodastories
+2000 buffythevampireslayer heroesofmightandmagic1 newbatmanadventureschaosingotham rugratstotallyangelica
+2001 etextraterrestrialdigitalcompanion residentevilgaiden sabrinatheanimatedseriesspooked shrekfairytalefreakdown
+#GG
+1995 arena soniclabyrinth
+#LYNX
+1992 switchbladeii
+#MD
+1989 thunderforceii
+1991 caliber50 darkcastle fatallabyrinth onslaught t2terminator2judgmentday
+1992 kidchameleon
+1993 bladesofvengeance gauntletiv jamespond3 striderreturnsjourneyfromdarkness
+#N64
+1996 waverace64
+1999 toystory2
+#NDS
+2004 ridgeracerds
+2005 nintendogsdachshundandfriends
+2006 legostarwars2
+2010 lufiacurseofthesinistrals
+2011 transformersdarkofthemoonautobots
+2012 amazingspiderman
+#PCE
+1989 doubledungeonsw
+1990 beball
+1991 dragonsaberafterstoryofdragonspirit
+#PS
+1997 castlevaniasymphonyofthenight
+1998 r4ridgeracertype4 tekken3
+2000 colinmcraerally2
+#PSP
+2006 tekken5
+2007 castlevaniax
+2010 metalgearsolidpeacewalker
+#SFC
+1992 captaintsubasa3 soulblader
+1994 americantalefievelgoeswest appleseed firemen kabukirocks ninjawarriors
+1995 yoshisisland tenchiwokurausangokushigunyuden
+1996 fireemblem4seisennokeifu mujintoumonogatari starocean ys5expert
+1997 bomberman5 bushiseiryuden solidrunner
+#SMS
+1986 rambofirstbloodpartii
+1987 quartet
+1988 cyborghunter miraclewarriorssealofthedarklord rescuemission
+1989 alteredbeast bomberraid cloudmaster spellcaster
+1990 assaultcity
+1991 forgottenworlds
+#SS
+1996 dragonforce
+#WS
+1999 gunpey
