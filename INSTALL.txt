@@ -1,0 +1,33 @@
+ENCORE for the TrimUI Brick, with NextUI 6.14.0
+
+INSTALL
+1. Put the Brick's card in your computer.
+2. Copy both folders, "Encore.pak" and "Encore at Power-On.pak",
+   into Tools/tg5040 on the card. Copy only these two folders in.
+   Do not replace the Tools folder itself.
+3. Put the card back. On the Brick, open Tools, then Encore.
+
+START WITH THE BRICK
+Open "Encore at Power-On" in Tools once. From then on, Encore opens at
+power-on. Open it again to go back to the NextUI menu.
+
+GAMES
+Encore suggests the games that are in Roms. Covers are the ones NextUI
+shows. The normal NextUI menu is always there: press the TrimUI button,
+then choose NextUI.
+
+MUSIC
+Flip the side switch. Songs go in Music/Artist/Album, as FLAC or MP3,
+with the cover beside them as cover.jpg.
+
+WIRED HEADPHONES
+Apple's USB-C EarPods get their own sound tuning. With a Sony WH-1000XM5
+on the cable, make an empty file for its tuning:
+.userdata/shared/pick/xm5.txt
+
+UPDATE
+Copy the two folders in again and replace the old ones.
+
+REMOVE
+Open "Encore at Power-On" once if you had switched it on, then delete
+the two folders from Tools/tg5040.

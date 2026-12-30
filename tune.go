@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -43,7 +44,7 @@ var (
 )
 
 // tuned says what the sound is heard on: nil for the speaker, Bluetooth and unknown USB devices.
-// The round socket cannot tell what is in it, so it is taken to be the XM5.
+// The round socket cannot tell what is in it: a file called xm5.txt beside the app's own files says so.
 func tuned() *tuning {
 	if card := cable(); card != "" {
 		if readStr("/proc/asound/card"+card+"/id") == "EarPods" {
@@ -52,7 +53,7 @@ func tuned() *tuning {
 		return nil
 	}
 	b, _ := os.ReadFile("/dev/shm/SharedSettings")
-	if sink() == "" && inSocket(b) {
+	if sink() == "" && inSocket(b) && exists(filepath.Join(root, ".userdata/shared/pick/xm5.txt")) {
 		return xm5
 	}
 	return nil

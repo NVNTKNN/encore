@@ -1,5 +1,6 @@
 .DS_Store
-# built by the command in the README
-/Pick a Game.pak/pick
+# built by release.sh
+/Encore.pak/pick
+/dist/
 /logo/logo.html
 __pycache__/

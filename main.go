@@ -59,7 +59,7 @@ type stat struct {
 func (g game) folder() string { return strings.SplitN(g.path, "/", 2)[0] }
 func (g game) system() string {
 	f := g.folder()
-	name := f[:strings.LastIndex(f, " (")]
+	name, _, _ := strings.Cut(f, " (")
 	if name == "Super Nintendo Entertainment System" { // the card has folders under both names
 		return "Super Nintendo"
 	}
@@ -87,6 +87,9 @@ func loadGames() (gs []game) {
 		if g := (game{p[0], p[1], p[2], p[3]}); exists(filepath.Join(root, "Roms", g.path)) {
 			gs = append(gs, g)
 		}
+	}
+	if len(gs) < 20 { // somebody else's card
+		return wholeCard()
 	}
 	return
 }
@@ -534,6 +537,9 @@ func openScreen() (*screen, error) {
 	}
 	s := &screen{fd: f.Fd(), file: f}
 	ioctl(s.fd, 0x4600, unsafe.Pointer(&s.info))
+	if s.info[0] != W || s.info[1] != H {
+		return nil, fmt.Errorf("the screen is %d x %d", s.info[0], s.info[1])
+	}
 	m, err := syscall.Mmap(int(s.fd), 0, 2*W*H*4, syscall.PROT_READ|syscall.PROT_WRITE, syscall.MAP_SHARED)
 	if err != nil {
 		return nil, err
@@ -797,12 +803,16 @@ func onComputer() bool {
 func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 // queue writes the same command NextUI would write for this game.
-func queue(rom, slot string) bool { // rom: path under Roms
-	t := tag(strings.SplitN(rom, "/", 2)[0])
-	emu := filepath.Join(root, "Emus/tg5040", t+".pak/launch.sh")
+func emulator(folder string) string {
+	emu := filepath.Join(root, "Emus/tg5040", tag(folder)+".pak/launch.sh")
 	if !exists(emu) {
-		emu = filepath.Join(root, ".system/tg5040/paks/Emus", t+".pak/launch.sh")
+		emu = filepath.Join(root, ".system/tg5040/paks/Emus", tag(folder)+".pak/launch.sh")
 	}
+	return emu
+}
+
+func queue(rom, slot string) bool { // rom: path under Roms
+	emu := emulator(strings.SplitN(rom, "/", 2)[0])
 	full := filepath.Join(root, "Roms", rom)
 	if !exists(emu) || !exists(full) {
 		return false
@@ -1011,6 +1021,7 @@ func main() {
 
 	scr, err := openScreen()
 	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
 		os.Exit(exitAllGames)
 	}
 	ch := make(chan event, 64)

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	_ "image/jpeg"
 	"math"
 	"os"
 	"path/filepath"
@@ -11,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"golang.org/x/image/bmp"
+	_ "golang.org/x/image/bmp"
 	"golang.org/x/image/draw"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/opentype"
@@ -297,9 +298,13 @@ type photo struct {
 
 func (a *album) picture() *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, 340, 340))
-	if f, err := os.Open(filepath.Join(a.dir, "cover.bmp")); err == nil {
+	for _, name := range []string{"cover.bmp", "cover.jpg", "cover.jpeg", "cover.png", "folder.jpg"} {
+		f, err := os.Open(filepath.Join(a.dir, name))
+		if err != nil {
+			continue
+		}
 		defer f.Close()
-		if art, err := bmp.Decode(f); err == nil {
+		if art, _, err := image.Decode(f); err == nil {
 			draw.ApproxBiLinear.Scale(img, img.Bounds(), art, art.Bounds(), draw.Src, nil)
 			return img
 		}
@@ -524,6 +529,19 @@ func startHint(playing bool) [2]string {
 	return [2]string{"Start", "play"}
 }
 
+// drawEmpty says where the music goes, when there is none.
+func (j *jukebox) drawEmpty(st status) *image.RGBA {
+	img := image.NewRGBA(j.sky.Rect)
+	copy(img.Pix, j.sky.Pix)
+	barGlass(img.SubImage(image.Rect(0, 0, W, barH)).(*image.RGBA))
+	text(img, soft(aquaTitle), ink, 40, 61, "Music")
+	softStatus(img, st, inkSoft)
+	centred(img, aquaTitle, ink, W/2, 350, "No music on the card yet")
+	centred(img, aquaBody, inkSoft, W/2, 410, "Put FLAC or MP3 files in Music / Artist / Album")
+	centred(img, aquaBody, inkSoft, W/2, 450, "with the cover as cover.jpg, and start the Brick again")
+	return img
+}
+
 func (j *jukebox) drawAlbums() *image.RGBA {
 	img := image.NewRGBA(j.sky.Rect)
 	copy(img.Pix, j.sky.Pix)
@@ -610,6 +628,10 @@ func scrollMark(img *image.RGBA, track image.Rectangle, top, show, all int) {
 
 // refresh brings still up to date and says which parts changed.
 func (j *jukebox) refresh(st status) (main, bar, clock bool) {
+	if len(j.albums) == 0 {
+		pack(j.drawEmpty(st), j.still)
+		return true, true, true
+	}
 	t, pos, playing, _ := j.p.now()
 	key := fmt.Sprint(j.view, j.at, j.song, t.path, playing)
 	if j.view == viewTape {
@@ -659,7 +681,7 @@ func (j *jukebox) played() float64 {
 
 // draw puts the whole view on a page.
 func (j *jukebox) draw(page []uint32) {
-	if j.view != viewAlbums {
+	if j.view != viewAlbums || len(j.albums) == 0 {
 		parallel(H, func(a, b int) { copy(page[a*W:b*W], j.still[a*W:b*W]) })
 		if j.view == viewTape {
 			j.turn(page, true)
@@ -818,6 +840,12 @@ func (j *jukebox) run(in *input, scr *screen) int {
 			last = time.Now()
 		}
 		redraw = k != 0 || !moving
+		if len(j.albums) == 0 { // nothing to play, only ways out
+			if k == keyMenu || k == keyMode || k == keyPowerOff {
+				return k
+			}
+			continue
+		}
 		songs := j.albums[j.at].tracks
 		switch k {
 		case keyMenu, keyMode, keyPowerOff:

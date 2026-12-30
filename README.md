@@ -12,11 +12,11 @@ Encore turns a [TrimUI Brick](https://www.trimui.com) into a game console and a 
 ## Games
 
 - **A** plays, **Right** shows another, **L2/R2** change the genre, **Start** opens a shelf of covers.
-- The suggestions are in `games.txt`. It is one person's list: change it to suit your card.
+- It suggests the games on your card. `games.txt` has a line of text for about a hundred of them; if 20 or more of those exact files are on the card, only they are suggested.
 
 ## Music
 
-- Plays FLAC and MP3 from `Music/<artist>/<album (year)>/<NN - song>`, with `cover.bmp` in each album folder.
+- Plays FLAC and MP3 from `Music/<artist>/<album (year)>/<NN - song>`, with `cover.jpg`, `.png` or `.bmp` in each album folder.
 - **Select** opens the tape deck. Tap **Left/Right** for 5 seconds, hold to wind, double-tap for the next song.
 - Bluetooth and Wi-Fi settings are inside, so the music keeps playing.
 - After a minute without a button, a dim clock.
@@ -24,25 +24,26 @@ Encore turns a [TrimUI Brick](https://www.trimui.com) into a game console and a 
 ## Headphones
 
 - **USB-C, in the top port:** volume and the middle button work. Once is play or pause, twice next, three times previous.
-- **Sound tuning** (`tune.go`): Apple's EarPods over USB-C, and anything in the round socket is treated as a Sony WH-1000XM5, with [oratory1990](https://www.reddit.com/r/oratory1990/)'s settings. Change that if yours are different. The EarPods tuning is made from the measurements in [AutoEq](https://github.com/jaakkopasanen/AutoEq).
+- **Sound tuning** (`tune.go`): Apple's EarPods over USB-C, and the Sony WH-1000XM5 on the cable with [oratory1990](https://www.reddit.com/r/oratory1990/)'s settings. The Brick cannot tell what is in the round socket, so the XM5 tuning is only used if there is a file `.userdata/shared/pick/xm5.txt`. The EarPods tuning is made from the measurements in [AutoEq](https://github.com/jaakkopasanen/AutoEq).
 - **Bluetooth** headphones are let go after a minute of silence, and fetched again on play.
 
-## Build and install
+## Install
 
-For a Brick with NextUI 6.14.0. Not tried on anything else.
+For a TrimUI Brick with NextUI 6.14.0. Not tried on anything else.
 
-```sh
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o "Pick a Game.pak/pick" .
-```
+1. Download the zip from [Releases](https://github.com/NVNTKNN/encore/releases) and unpack it.
+2. Copy `Encore.pak` and `Encore at Power-On.pak` into `Tools/tg5040` on the card. Copy the two folders in; do not replace `Tools` itself.
+3. On the Brick, open **Tools**, then **Encore**.
 
-1. Copy `Pick a Game.pak` to `Tools/tg5040/` on the card.
-2. Copy `auto.sh` to `.userdata/tg5040/auto.sh`. If you already have one, add its line to yours.
+To have it open at power-on, start **Encore at Power-On** once. Start it again to go back to the NextUI menu.
 
-To go back to the normal NextUI start, delete `auto.sh`.
+## Build
+
+`./release.sh v1.0.0` makes the same zip in `dist/`. It needs Go.
 
 ## Tests
 
-`PICK_ROOT=<a copy of the card> go test .` The copy needs `Roms`, `Music`, `Collections`, `Emus` and `.userdata/shared`; empty files are enough for the games.
+`go test -run 'StrangerCard|NoMusic|CoverJPG' .` works anywhere. The rest are written for one person's card: `PICK_ROOT=<a copy of the card> go test .` The copy needs `Roms`, `Music`, `Collections`, `Emus` and `.userdata/shared`; empty files are enough for the games.
 
 ## Licence
 

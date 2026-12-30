@@ -106,24 +106,11 @@ func loadShelves(suggested []game) (out []shelf) {
 	}
 
 	systems := map[string][]game{}
-	filepath.WalkDir(filepath.Join(root, "Roms"), func(p string, d os.DirEntry, err error) error {
-		if err != nil {
-			return nil
+	for _, rel := range cardFiles() {
+		if g := mk(rel); strings.Contains(g.folder(), " (") {
+			systems[g.system()] = append(systems[g.system()], g)
 		}
-		if strings.HasPrefix(d.Name(), ".") {
-			if d.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		rel, _ := filepath.Rel(filepath.Join(root, "Roms"), p)
-		if !d.IsDir() && strings.Contains(rel, "/") && d.Name() != "neogeo.zip" && filepath.Ext(p) != ".txt" {
-			if g := mk(rel); strings.Contains(g.folder(), " (") {
-				systems[g.system()] = append(systems[g.system()], g)
-			}
-		}
-		return nil
-	})
+	}
 	var names []string
 	for n := range systems {
 		names = append(names, n)

@@ -102,7 +102,7 @@
  	}
  
  	// Coming back from a game: note how long it lasted.
-@@ -1003,27 +1006,23 @@
+@@ -1003,28 +1006,24 @@
  	auto := filepath.Join(root, ".userdata/shared/.minui/auto_resume.txt")
  	if rom := strings.TrimPrefix(readStr(auto), "/Roms/"); rom != "" {
  		os.Remove(auto)
@@ -116,6 +116,7 @@
 -	scr, err := openScreen()
 +	scr, err := demoScreen(), error(nil)
  	if err != nil {
+ 		fmt.Fprintln(os.Stderr, err)
  		os.Exit(exitAllGames)
  	}
  	ch := make(chan event, 64)
