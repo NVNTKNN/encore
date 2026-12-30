@@ -382,7 +382,7 @@ func (is *island) drawSong(img *image.RGBA, r image.Rectangle, seen float64, c f
 	quiet := c(is.look.quiet)
 	now := clock(s.pos)
 	text(img, soft(20), quiet, right-softWidth(20, now), mid+23, now)
-	bar := image.Rect(left, mid+13, right-62, mid+19)
+	bar := image.Rect(left, mid+13, right-max(62, 14+softWidth(20, clock(s.secs))), mid+19)
 	off := c(is.look.off)
 	rounded(img, bar, 3, off, off)
 	if s.secs > 0 {

@@ -12,7 +12,12 @@ cp LICENSE NOTICE.md "$out/Encore.pak/"
 	echo
 	cat "$(go env GOROOT)/LICENSE"
 	echo
-	cat "$(go list -m -f '{{.Dir}}' golang.org/x/image)/LICENSE"
+	for m in golang.org/x/image golang.org/x/text golang.org/x/crypto/x509roots/fallback rsc.io/qr; do
+		echo
+		echo "$m:"
+		echo
+		cat "$(go list -m -f '{{.Dir}}' $m)/LICENSE"
+	done
 } >"$out/Encore.pak/LICENSE-Go.txt"
 find "$out" -name .DS_Store -delete
 mkdir -p dist

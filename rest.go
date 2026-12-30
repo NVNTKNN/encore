@@ -136,13 +136,14 @@ func (n *nap) wait(l lamp) int {
 	for {
 		now := time.Now()
 		t, _, playing, _ := n.songs.now()
-		if playing {
+		getting := pods.busy()
+		if playing || getting {
 			quiet, freed = now, now
 		}
 		switch {
 		case !power.IsZero() && now.Sub(power) >= time.Second:
 			return restPowerOff
-		case playing:
+		case playing, getting:
 		case now.Sub(eared) < earsWait: // paused there, so it may go on from there
 		case n.dark:
 			return restSleep
@@ -183,7 +184,7 @@ func (n *nap) wait(l lamp) int {
 				if e.val == 1 {
 					power = time.Now()
 				} else if e.val == 0 && !power.IsZero() {
-					if !playing {
+					if !playing && !getting {
 						return restSleep
 					}
 					power, n.dark = time.Time{}, true

@@ -7,6 +7,7 @@ import (
 	"math"
 	"math/rand"
 	"slices"
+	"time"
 
 	"golang.org/x/image/vector"
 )
@@ -19,14 +20,19 @@ const (
 	loopOne // the same song again
 )
 
-// load puts songs on without starting them.
+// load puts songs on without starting them. An episode knows by itself where to go on.
 func (p *player) load(q []track, at int, pos float64) {
-	p.set(func() { p.put(q, at); p.pos = pos })
+	p.set(func() {
+		if p.put(q, at); q[at].ep == nil {
+			p.pos = pos
+		}
+	})
 }
 
 // put is for use with the lock held.
 func (p *player) put(q []track, at int) {
-	p.order, p.queue, p.at, p.pos = q, q, at, 0
+	p.order, p.queue, p.at = q, q, at
+	p.pos = p.from()
 	if p.shuffle {
 		p.mix()
 	}
@@ -34,7 +40,7 @@ func (p *player) put(q []track, at int) {
 
 // mix leaves the song that is on where it is and puts the others after it in any order.
 func (p *player) mix() {
-	if len(p.order) == 0 {
+	if len(p.order) == 0 || p.order[0].ep != nil { // episodes have an order
 		return
 	}
 	q := slices.Clone(p.queue) // the queue may be an album's own list
@@ -78,6 +84,9 @@ func (p *player) modes() (shuffle bool, loop int) {
 // over moves on after a song has ended by itself, with the lock held. played says whether it made
 // any sound: one that cannot be read must not go round for ever. It says no when all is done.
 func (p *player) over(played bool) bool {
+	if e := p.queue[p.at].ep; e != nil {
+		return played && p.nextEpisode(e)
+	}
 	p.pos = 0
 	p.sounded = p.sounded || played
 	if p.loop == loopOne && played {
@@ -92,11 +101,67 @@ func (p *player) over(played bool) bool {
 	return again
 }
 
+// ---- episodes: each one goes on where it was left ----
+
+// from is where the one that is up now begins, with the lock held.
+func (p *player) from() float64 {
+	if len(p.queue) == 0 || p.queue[p.at].ep == nil {
+		return 0
+	}
+	pods.mu.Lock()
+	defer pods.mu.Unlock()
+	if e := p.queue[p.at].ep; !e.Done {
+		return e.Pos
+	}
+	return 0
+}
+
+// mark notes how far the episode that is on has got, with the lock held.
+func (p *player) mark() {
+	if len(p.queue) == 0 || p.queue[p.at].ep == nil {
+		return
+	}
+	pods.mu.Lock()
+	defer pods.mu.Unlock()
+	e, pos := p.queue[p.at].ep, max(p.pos, 0)
+	if e.Done && pos < 10 || !e.Done && math.Abs(pos-e.Pos) < 1 { // finished, or nothing new
+		return
+	}
+	e.Pos, e.Done, e.At = pos, false, time.Now().Unix()
+	pods.dirty = true
+}
+
+func (p *player) note() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.mark()
+}
+
+// episode is the one that is on, or nil.
+func (p *player) episode() *episode {
+	t, _, _, _ := p.now()
+	return t.ep
+}
+
+// nextEpisode goes from one that was heard to the end to the next that was not.
+func (p *player) nextEpisode(e *episode) bool {
+	pods.mu.Lock()
+	e.Pos, e.Done, e.At = 0, true, time.Now().Unix()
+	pods.changed()
+	at := slices.IndexFunc(p.queue[p.at+1:], func(t track) bool { return !t.ep.Done })
+	pods.mu.Unlock()
+	if at >= 0 {
+		p.at += 1 + at
+	}
+	p.pos = p.from()
+	return at >= 0
+}
+
 // the order as it is kept on the card
 func (p *player) keep() string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	all := len(p.order) > 0 && len(p.order) != len(p.order[0].album.tracks)
+	all := len(p.order) > 0 && p.order[0].ep == nil && len(p.order) != len(p.order[0].album.tracks)
 	return fmt.Sprintf("shuffle %t, loop %d, all songs %t", p.shuffle, p.loop, all)
 }
 

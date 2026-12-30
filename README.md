@@ -23,6 +23,16 @@ Encore turns a [TrimUI Brick](https://www.trimui.com) into a game console and a 
 - Bluetooth and Wi-Fi settings are inside, so the music keeps playing.
 - After a minute without a button, a dim clock.
 
+## Podcasts
+
+**Y** goes from the albums to the podcasts and back.
+
+- **Add shows:** press **L2** and scan the code. Your phone, on the same Wi-Fi, opens a page that the Brick itself serves; no computer is needed. It suggests shows while you type and forgives typos. It works while the code is on the screen, and searching needs the internet.
+- **To hear anywhere:** on Wi-Fi, the three newest episodes of each show you have not heard are downloaded. Shows that are meant to be heard in order go on after the last one you heard. **A** on a pale episode downloads that one too.
+- New episodes are looked for every three hours while music mode is open, or with **X**. Episodes you have finished are deleted at the next look.
+- Each episode goes on where you left it. Files are in `Podcasts/<show>` on the card; 1 GB of the card always stays free.
+- **From Apple Podcasts on a Mac:** `python3 tools/apple-podcasts.py` copies the shows you follow, what you have heard and how far you got, to a Brick on a USB cable (with `adb`) or to its card. It goes one way: Apple gives other apps no way to send anything back.
+
 ## Headphones
 
 - **USB-C, in the top port:** volume and the middle button work. Once is play or pause, twice next, three times previous.

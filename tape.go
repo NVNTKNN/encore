@@ -282,7 +282,7 @@ func (j *jukebox) drawCassette() *image.RGBA {
 	img := image.NewRGBA(j.sky.Rect)
 	t, _, _, _ := j.p.now()
 	a := t.album
-	pic := j.pics[indexAlbum(j.albums, a)]
+	pic := a.pic
 	if j.blankFor != a {
 		j.blankFor, j.colour = a, plasticOf(pic)
 		j.blankTape = blankTape(j.colour)

@@ -886,7 +886,7 @@ func main() {
 	swapShot := flag.Float64("swap", -1, "with -music tape: this far, 0 to 1, into changing the cassette")
 	growShot := flag.Float64("grow", -1, "with -music tape: this far, 0 to 1, from the island to the cassette")
 	orderShot := flag.String("order", "", "with -music: like \"shuffle true, loop 2\"")
-	musicShot := flag.String("music", "", "with -shot: albums, songs, tape, setup, keys or menu; -card and -pos as with -shelf")
+	musicShot := flag.String("music", "", "with -shot: albums, songs, podcasts, episodes, tape, setup, keys or menu; -card and -pos as with -shelf")
 	menuShot := flag.Int("menu", -1, "with -shot: draw the menu with this line chosen")
 	genreShot := flag.String("genre", "", "with -shot: the genre in the prompt")
 	pos := flag.Float64("pos", 0, "with -shelf: how far between covers")
@@ -916,8 +916,11 @@ func main() {
 	if *musicShot != "" {
 		songs := &player{}
 		j := newJukebox(songs)
+		if *musicShot == "podcasts" || *musicShot == "episodes" {
+			j.flip(shelfPods)
+		}
 		j.at, j.pos, j.song = *card, float64(*card)+*pos, 2
-		j.view = map[string]int{"songs": viewSongs, "tape": viewTape}[*musicShot]
+		j.view = map[string]int{"songs": viewSongs, "episodes": viewSongs, "tape": viewTape}[*musicShot]
 		songs.queue, songs.at, songs.pos = j.albums[j.at].tracks, min(1, len(j.albums[j.at].tracks)-1), 83
 		songs.queue[songs.at].secs = 224
 		songs.recall(*orderShot)
@@ -1103,7 +1106,7 @@ func main() {
 		n.free = func() { go ears.release() }
 		n.ears = in.ears
 		relight := func() {}
-		if playing || why == sleepClock || why == sleepIdle && powered() {
+		if playing || pods.busy() || why == sleepClock || why == sleepIdle && powered() {
 			var how int
 			if how, relight = n.run(); how == restWoken {
 				return
@@ -1114,6 +1117,8 @@ func main() {
 		}
 		fmt.Fprintln(os.Stderr, "sleeping")
 		save()
+		songs.note()
+		pods.save()
 		scr.show(image.NewRGBA(image.Rect(0, 0, W, H)))
 		relight()
 		exec.Command(filepath.Join(root, ".system/tg5040/bin/suspend")).Run()
@@ -1127,6 +1132,7 @@ func main() {
 			os.WriteFile(lastSong, []byte(fmt.Sprintf("%.0f\t%s", pos, t.path)), 0o644)
 			os.WriteFile(lastOrder, []byte(songs.keep()), 0o644)
 		}
+		pods.save()
 		glows.hand(glow{on: code != exitPowerOff && !statusNow().low(), c: ledGreen})
 		save()
 		os.Exit(code)
@@ -1273,18 +1279,10 @@ func main() {
 				fmt.Fprintln(os.Stderr, "music:", len(j.albums), "albums ready in", time.Since(start))
 				sec, path, _ := strings.Cut(readStr(lastSong), "\t")
 				all := songs.recall(readStr(lastOrder))
-				for i, a := range j.albums {
-					if at := indexOf(a.tracks, path); at >= 0 {
-						j.at, j.pos = i, float64(i)
-						pos, _ := strconv.ParseFloat(sec, 64)
-						q := a.tracks
-						if all {
-							q = everySong(j.albums)
-							at = indexOf(q, path)
-						}
-						songs.load(q, at, pos)
-					}
-				}
+				pos, _ := strconv.ParseFloat(sec, 64)
+				j.find(path, pos, all)
+				pods.on = songs.episode
+				go pods.watch(songs.note)
 				box = j
 				if !booting {
 					return nil

@@ -285,7 +285,7 @@ func (j *jukebox) glow() glow {
 		return glow{true, false, color.RGBA{40, 130, 255, 255}}
 	}
 	if j.lampFor != t.album {
-		j.lampFor, j.lamp = t.album, plasticOf(j.pics[indexAlbum(j.albums, t.album)]).lamp()
+		j.lampFor, j.lamp = t.album, plasticOf(t.album.pic).lamp()
 	}
 	return glow{true, playing, j.lamp}
 }
@@ -394,12 +394,16 @@ const (
 	viewAlbums = iota
 	viewSongs
 	viewTape
+	viewPhone // the code for adding podcasts
 )
 
 type jukebox struct {
 	albums    []*album
-	art       []*photo
-	pics      []*image.RGBA
+	shelf     int     // music or podcasts,
+	racks     [2]rack // and the one that is not in albums and at
+	news      int     // the version of the podcast shelf
+	phone     *phonePage
+	called    time.Time // when that was opened
 	p         *player
 	sky       *image.RGBA
 	at        int
@@ -442,12 +446,12 @@ type jukebox struct {
 func newJukebox(p *player) *jukebox {
 	j := &jukebox{albums: loadAlbums(), p: p, sky: sky(), still: make([]uint32, W*H),
 		band: make([]uint32, W*flowH), work: make([]uint32, W*flowH), pageOf: -1}
-	j.art, j.pics = make([]*photo, len(j.albums)), make([]*image.RGBA, len(j.albums))
 	soft(aquaBody)
 	parallel(len(j.albums), func(from, to int) {
 		for i := from; i < to; i++ {
-			j.pics[i] = j.albums[i].picture()
-			j.art[i] = columns(j.pics[i])
+			a := j.albums[i]
+			a.pic = a.picture()
+			a.art = columns(a.pic)
 		}
 	})
 	for x := 0; x < W; x++ {
@@ -460,6 +464,8 @@ func newJukebox(p *player) *jukebox {
 	j.deck = newDeck()
 	j.g = &growth{small: make([]uint32, W*H), tape: make([]uint32, W*H), sky: make([]uint32, W*H)}
 	pack(wordless(j.sky), j.g.sky)
+	pods.load()
+	j.restock()
 	return j
 }
 
@@ -478,7 +484,7 @@ const barH = 96
 // Only the clock and the progress line are drawn every second; the rest is kept.
 func (j *jukebox) drawBar(st status) {
 	_, _, _, loaded := j.p.now()
-	if key := fmt.Sprint(loaded, st); key != j.barKey {
+	if key := fmt.Sprint(loaded, st, j.shelf); key != j.barKey {
 		j.barKey = key
 		j.bar = image.NewRGBA(image.Rect(0, 0, W, barH))
 		copy(j.bar.Pix, j.sky.Pix)
@@ -494,16 +500,18 @@ func barGlass(img *image.RGBA) {
 
 func (j *jukebox) barBase(img *image.RGBA, st status, loaded bool) {
 	barGlass(img)
-	text(img, soft(aquaTitle), ink, 40, 61, "Music")
+	text(img, soft(aquaTitle), ink, 40, 61, j.name())
 	softStatus(img, st, inkSoft)
-	if !loaded { // the island comes here once there is a song
+	if !loaded && j.shelf == shelfMusic { // the island comes here once there is a song
 		centred(img, aquaBody, inkSoft, W/2, 57, "Pick an album, or press X")
 	}
 }
 
+func (j *jukebox) name() string { return [...]string{"Music", "Podcasts"}[j.shelf] }
+
 func (j *jukebox) nowSong() nowSong {
 	t, pos, playing, _ := j.p.now()
-	return nowSong{t.title, pos, t.secs, playing, t.album, j.pics[indexAlbum(j.albums, t.album)]}
+	return nowSong{t.title, pos, t.secs, playing, t.album, t.album.pic}
 }
 
 // buttons draws the key hints as little gel buttons, centred.
@@ -535,8 +543,13 @@ func (j *jukebox) drawEmpty(st status) *image.RGBA {
 	img := image.NewRGBA(j.sky.Rect)
 	copy(img.Pix, j.sky.Pix)
 	barGlass(img.SubImage(image.Rect(0, 0, W, barH)).(*image.RGBA))
-	text(img, soft(aquaTitle), ink, 40, 61, "Music")
+	text(img, soft(aquaTitle), ink, 40, 61, j.name())
 	softStatus(img, st, inkSoft)
+	if j.shelf == shelfPods {
+		j.emptyPods(img)
+		return img
+	}
+	aquaHints(img, [][2]string{{"Y", "podcasts"}})
 	centred(img, aquaTitle, ink, W/2, 350, "No music on the card yet")
 	centred(img, aquaBody, inkSoft, W/2, 410, "Put FLAC or MP3 files in Music / Artist / Album")
 	centred(img, aquaBody, inkSoft, W/2, 450, "with the cover as cover.jpg, and start the Brick again")
@@ -553,7 +566,7 @@ func (j *jukebox) drawAlbums() *image.RGBA {
 		line += "  ·  " + a.year
 	}
 	centred(img, aquaBody, inkSoft, W/2, 648, clip(aquaBody, line, W-120))
-	hs := [][2]string{{"A", "songs"}, {"X", "shuffle all"}}
+	hs := [][2]string{{"A", "songs"}, {"X", "shuffle all"}, {"Y", "podcasts"}}
 	if _, _, playing, loaded := j.p.now(); loaded {
 		hs = append(hs, [2]string{"Select", "now playing"}, startHint(playing))
 	}
@@ -571,7 +584,7 @@ func (j *jukebox) drawSongs() *image.RGBA {
 		copy(j.page.Pix, j.sky.Pix)
 		at := image.Rect(40, 128, 340, 428)
 		rounded(j.page, at.Inset(-3).Add(image.Pt(0, 4)), 3, tinted(20, 50, 90, 60), tinted(20, 50, 90, 80))
-		draw.ApproxBiLinear.Scale(j.page, at, j.pics[j.at], j.pics[j.at].Rect, draw.Src, nil)
+		draw.ApproxBiLinear.Scale(j.page, at, a.pic, a.pic.Rect, draw.Src, nil)
 		y := 480
 		for i, l := range wrap(soft(30), a.title, 300) {
 			if i < 3 {
@@ -581,9 +594,7 @@ func (j *jukebox) drawSongs() *image.RGBA {
 		}
 		text(j.page, soft(aquaBody), inkSoft, 40, y+4, clip(aquaBody, a.artist, 310))
 		text(j.page, soft(aquaBody), inkSoft, 40, y+40, a.year)
-		panel := image.Rect(364, 112, 996, 112+listRows*rowH+16)
-		rounded(j.page, panel, 24, tinted(80, 125, 165, 130), tinted(80, 125, 165, 130))
-		rounded(j.page, panel.Inset(1), 23, color.RGBA{250, 253, 255, 255}, color.RGBA{232, 243, 250, 255})
+		listPanel(j.page)
 	}
 	img := image.NewRGBA(j.sky.Rect)
 	copy(img.Pix, j.page.Pix)
@@ -629,34 +640,43 @@ func scrollMark(img *image.RGBA, track image.Rectangle, top, show, all int) {
 
 // refresh brings still up to date and says which parts changed.
 func (j *jukebox) refresh(st status) (main, bar, clock bool) {
-	if len(j.albums) == 0 {
+	if len(j.albums) == 0 && j.view != viewPhone {
 		pack(j.drawEmpty(st), j.still)
 		return true, true, true
 	}
 	t, pos, playing, _ := j.p.now()
-	key := fmt.Sprint(j.view, j.at, j.song, t.path, playing)
+	key := fmt.Sprint(j.view, j.at, j.song, t.path, playing, j.shelf)
+	if j.shelf == shelfPods {
+		key += fmt.Sprint(j.news)
+	}
 	if j.view == viewTape {
 		shuffle, loop := j.p.modes()
 		key = fmt.Sprint(t.path, j.p.half(), st, shuffle, loop)
 	}
 	if key != j.seen {
 		j.seen, main = key, true
-		switch j.view {
-		case viewSongs:
+		switch {
+		case j.view == viewPhone:
+			pack(j.drawPhone(), j.still)
+		case j.view == viewSongs && j.shelf == shelfPods:
+			pack(j.drawEpisodes(), j.still)
+		case j.view == viewSongs:
 			pack(j.drawSongs(), j.still)
-		case viewTape:
+		case j.view == viewTape:
 			pack(j.drawCassette(), j.tapeOn)
 			j.reel(j.tapeOn, j.played())
 			j.tapeStill = j.drawTape(st)
 			pack(j.tapeStill, j.still)
 			j.deck.draw(j.still, j.tapeOn, 0)
 			j.keyPad(time.Now(), true)
+		case j.shelf == shelfPods:
+			pack(j.drawShow(), j.still)
 		default:
 			pack(j.drawAlbums(), j.still)
 		}
 	}
-	if _, _, _, loaded := j.p.now(); j.view != viewTape && (main || fmt.Sprint(loaded, st) != j.barFor) {
-		j.barFor, bar = fmt.Sprint(loaded, st), true
+	if _, _, _, loaded := j.p.now(); j.view != viewTape && (main || fmt.Sprint(loaded, st, j.shelf) != j.barFor) {
+		j.barFor, bar = fmt.Sprint(loaded, st, j.shelf), true
 		j.drawBar(st)
 	}
 	if second := int(pos); j.view == viewTape && (main || second != j.second) { // only the cassette screen has a clock
@@ -695,8 +715,8 @@ func (j *jukebox) draw(page []uint32) {
 		copy(j.work[from*flowH:to*flowH], j.band[from*flowH:to*flowH])
 		for d := 6; d >= 0; d-- {
 			for _, i := range []int{mid - d, mid + d} {
-				if i >= 0 && i < len(j.art) {
-					drawPhoto(j.work, j.art[i], float64(i)-j.pos, from, to)
+				if i >= 0 && i < len(j.albums) {
+					drawPhoto(j.work, j.albums[i].art, float64(i)-j.pos, from, to)
 				}
 			}
 		}
@@ -739,6 +759,7 @@ func renderAquaMenu(back *image.RGBA) func(at int, st status) *image.RGBA {
 func (j *jukebox) run(in *input, scr *screen) int {
 	defer func() { in.repeat = false }()
 	defer j.lift()
+	defer j.hangUp()
 	j.seen, j.on, j.swap = "", "", nil
 	last, redraw := time.Now(), true
 	var frames int
@@ -749,6 +770,7 @@ func (j *jukebox) run(in *input, scr *screen) int {
 		}
 	}()
 	for {
+		j.restock()
 		target := float64(j.at)
 		moving := j.view == viewAlbums && j.pos != target
 		if moving || redraw {
@@ -831,6 +853,12 @@ func (j *jukebox) run(in *input, scr *screen) int {
 				wait = min(wait, left+time.Millisecond)
 			}
 		}
+		if j.shelf == shelfPods && (j.view == viewPhone || pods.busy()) {
+			wait = min(wait, 500*time.Millisecond)
+		}
+		if j.view == viewPhone && time.Since(j.called) < 10*time.Minute {
+			in.last = time.Now() // someone is busy with the phone
+		}
 		if moving || j.swap != nil {
 			wait = time.Millisecond
 		}
@@ -842,9 +870,35 @@ func (j *jukebox) run(in *input, scr *screen) int {
 			last = time.Now()
 		}
 		redraw = k != 0 || !moving
-		if len(j.albums) == 0 { // nothing to play, only ways out
-			if k == keyMenu || k == keyMode || k == keyPowerOff {
+		if len(j.albums) == 0 || j.view == viewPhone { // nothing to play, only ways out
+			switch k {
+			case keyMenu, keyMode, keyPowerOff:
 				return k
+			case keyRedraw:
+				j.seen = ""
+			case keyB:
+				j.hangUp()
+			case keyL2:
+				if j.view == viewPhone {
+					j.hangUp()
+				} else if j.shelf == shelfPods {
+					j.callPhone()
+				}
+			case keyX:
+				if j.shelf == shelfPods {
+					pods.check()
+				}
+			case keyY:
+				j.hangUp()
+				j.flip(1 - j.shelf)
+			case keySelect:
+				if j.view != viewPhone {
+					j.toTape()
+				}
+			case keyStart:
+				if _, _, _, loaded := j.p.now(); loaded {
+					j.p.toggle()
+				}
 			}
 			continue
 		}
@@ -857,14 +911,20 @@ func (j *jukebox) run(in *input, scr *screen) int {
 		case keyStart:
 			if _, _, _, loaded := j.p.now(); loaded {
 				j.p.toggle()
-			} else {
-				j.p.play(songs, 0)
+			} else if q := j.albums[j.at].playable(); len(q) > 0 {
+				j.p.play(q, upNext(q))
 			}
 		case keyX:
+			if j.shelf == shelfPods {
+				pods.check()
+				continue
+			}
 			j.p.playAll(everySong(j.albums))
 			j.toTape()
 		case keyY:
-			j.toTape()
+			j.flip(1 - j.shelf)
+			j.view = viewAlbums
+			target = j.pos
 		case keySelect:
 			if j.view == viewTape {
 				j.view = j.from
@@ -872,6 +932,12 @@ func (j *jukebox) run(in *input, scr *screen) int {
 				j.toTape()
 			}
 		case keyL2, keyR2:
+			if j.shelf == shelfPods {
+				if k == keyL2 && j.view != viewTape {
+					j.callPhone()
+				}
+				continue
+			}
 			var n note
 			if k == keyL2 {
 				j.p.toggleShuffle()
@@ -901,12 +967,21 @@ func (j *jukebox) run(in *input, scr *screen) int {
 				j.p.toggle()
 			} else if j.view == viewAlbums {
 				j.view, j.song = viewSongs, 0
+				if j.shelf == shelfPods {
+					j.song = upNext(songs)
+				}
 				if t, _, _, ok := j.p.now(); ok && t.album == j.albums[j.at] {
 					j.song = max(0, indexOf(songs, t.path))
 				}
+			} else if len(songs) == 0 { // a show that has not answered yet
+			} else if e := songs[j.song].ep; e != nil && songs[j.song].path == "" {
+				pods.mu.Lock()
+				pods.want(e, true)
+				pods.mu.Unlock()
 			} else {
 				if t, _, playing, ok := j.p.now(); !ok || t.path != songs[j.song].path {
-					j.p.play(songs, j.song)
+					q := j.albums[j.at].playable()
+					j.p.play(q, max(0, indexOf(q, songs[j.song].path)))
 				} else if !playing {
 					j.p.toggle()
 				}
@@ -936,10 +1011,19 @@ func (j *jukebox) turnTo(dir int) {
 	if t, _, _, loaded := j.p.now(); loaded {
 		j.at = indexAlbum(j.albums, t.album)
 	}
-	j.at = (j.at + dir + len(j.albums)) % len(j.albums)
+	var songs []track
+	for range j.albums {
+		j.at = (j.at + dir + len(j.albums)) % len(j.albums)
+		if songs = j.albums[j.at].playable(); len(songs) > 0 { // a show may have nothing here yet
+			break
+		}
+	}
+	if len(songs) == 0 {
+		return
+	}
 	j.song = 0
-	songs, first := j.albums[j.at].tracks, 0
-	if mixed, _ := j.p.modes(); mixed {
+	first := upNext(songs)
+	if mixed, _ := j.p.modes(); mixed && j.shelf == shelfMusic {
 		first = rand.Intn(len(songs))
 	}
 	j.p.load(songs, first, 0)
@@ -947,9 +1031,15 @@ func (j *jukebox) turnTo(dir int) {
 
 // toTape opens the cassette screen, if there is a song to show.
 func (j *jukebox) toTape() bool {
-	_, _, _, loaded := j.p.now()
+	t, _, _, loaded := j.p.now()
 	if loaded && j.view != viewTape {
-		j.from, j.view = j.view, viewTape
+		j.from = j.view
+		if on := map[bool]int{true: shelfPods}[t.ep != nil]; on != j.shelf {
+			j.flip(on)
+			j.at, j.from = indexAlbum(j.albums, t.album), viewAlbums
+			j.pos = float64(j.at)
+		}
+		j.view = viewTape
 	}
 	return loaded
 }

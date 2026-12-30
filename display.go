@@ -181,8 +181,10 @@ func (j *jukebox) drawDisplay(img *image.RGBA, st status) {
 			icon(img, x-14, 529, c)
 			text(img, soft(18), glowDim, x-34-softWidth(18, key), 536, key)
 		}
-		sign(showR, "R2", loopIcon(loop), loop != loopOff)
-		sign(showR-76, "L2", shuffleIcon, shuffle)
+		if t.ep == nil {
+			sign(showR, "R2", loopIcon(loop), loop != loopOff)
+			sign(showR-76, "L2", shuffleIcon, shuffle)
+		}
 		if t.secs > 0 {
 			long := clock(t.secs)
 			digits(img, showR-digitsWidth(long), 556, long, glowDim)
@@ -205,7 +207,7 @@ func (j *jukebox) drawProgress(all bool) {
 			}
 		}
 	}
-	put(progress.Min.X, from-6, func(img *image.RGBA) { digits(img, showL, 556, clock(pos), glowOn) })
+	put(progress.Min.X, from-1, func(img *image.RGBA) { digits(img, showL, 556, clock(pos), glowOn) })
 	lit := 0
 	if t.secs > 0 {
 		lit = min(1+int(pos/t.secs*cells), cells)
@@ -214,7 +216,7 @@ func (j *jukebox) drawProgress(all bool) {
 		return
 	}
 	j.lit = lit
-	put(from-6, 780, func(img *image.RGBA) {
+	put(from-1, 780, func(img *image.RGBA) {
 		for i := range cells {
 			c := glowOff
 			if i < lit {

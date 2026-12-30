@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/binary"
 	"fmt"
+	"image"
 	"io"
 	"os"
 	"os/exec"
@@ -23,11 +24,15 @@ type track struct {
 	disc, num   int
 	secs        float64
 	album       *album
+	ep          *episode // when it is one
 }
 
 type album struct {
 	dir, title, artist, year string
 	tracks                   []track
+	show                     *show // when it is one
+	pic                      *image.RGBA
+	art                      *photo
 }
 
 var (
@@ -211,6 +216,7 @@ func (p *player) now() (t track, pos float64, playing, loaded bool) {
 func (p *player) set(do func()) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.mark()
 	do()
 	p.run++
 	for _, pr := range p.procs {
@@ -240,7 +246,7 @@ func (p *player) skip(by int) {
 		} else if p.loop == loopAll && n > 0 {
 			p.at = (at + n) % n
 		}
-		p.pos = 0
+		p.pos = p.from()
 	})
 }
 
@@ -270,7 +276,8 @@ func (p *player) move(by float64) {
 func (p *player) step(dir int) {
 	p.set(func() {
 		if n := len(p.queue); n > 0 {
-			p.at, p.pos = max(0, p.at+dir)%n, 0
+			p.at = max(0, p.at+dir) % n
+			p.pos = p.from()
 		}
 	})
 }

@@ -98,6 +98,8 @@ Music/Artist/Album (1999)/cover.jpg
 - The cover can be `cover.jpg`, `cover.png` or `cover.bmp`.
 - Songs that are not inside both folders are not found.
 
+**Podcasts** need no files. When Encore is running and the Brick is on Wi-Fi: side switch to music, **Y** for podcasts, **L2**, and scan the code with your phone.
+
 ## 6. First start
 
 1. Eject the card properly, put it in the Brick and turn it on.
@@ -121,12 +123,13 @@ From inside Encore, NextUI is always there: press the **TrimUI** button, then ch
 | **A** | play | choose, play or pause |
 | **B** | back | back |
 | **Left / Right** | another game | albums; on the tape deck, 5 seconds back or on |
-| **L2 / R2** | genre or system | shuffle / loop: all, this song, off |
+| **L2 / R2** | genre or system | shuffle / loop: all, this song, off; in podcasts, L2 adds shows |
 | **L1 / R1** | jump, in the covers | previous / next album |
 | **Up / Down** | | previous / next song; in a list, move |
 | **Start** | browse the covers | play or pause |
 | **Select** | | the tape deck |
-| **X** | | shuffle everything |
+| **X** | | shuffle everything; in podcasts, look for new episodes |
+| **Y** | | from albums to podcasts and back |
 | **TrimUI** | menu | menu |
 
 ## Updating later
@@ -147,6 +150,7 @@ From inside Encore, NextUI is always there: press the **TrimUI** button, then ch
 | "Installing..." stays on the screen after a NextUI update | Get Encore 1.0.2 or newer. Until then, restart once more |
 | The buttons do nothing with USB-C earphones in | Get Encore 1.0.1 or newer |
 | Sound comes from the Brick, or games are silent, with USB-C earphones in at power-on | Get Encore 1.0.3 or newer. Until then, take them out and restart, then plug them in |
+| Podcasts do not download | Wi-Fi: TrimUI button, **Settings**, **Wi-Fi**. A date that is far off also stops it; it corrects itself on Wi-Fi |
 | Anything else | [Open an issue](https://github.com/NVNTKNN/encore/issues) and add the file `.userdata/tg5040/logs/pick.txt` from the card |
 
 ## Where these steps come from
