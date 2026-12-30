@@ -1,0 +1,5 @@
+.DS_Store
+# built by the command in the README
+/Pick a Game.pak/pick
+/logo/logo.html
+__pycache__/

@@ -1,0 +1,177 @@
+--- a/boot.go
++++ b/boot.go
+@@ -18,7 +18,7 @@
+ //go:embed logo/logo.png
+ var logoPNG []byte
+ 
+-const bootedFile = "/tmp/pick_booted" // gone after every start of the Brick
++const bootedFile = "out/tmp-pick_booted" // gone after every start of the Brick
+ 
+ var (
+ 	logoScreen = image.Rect(316, 76, 708, 370)  // the little screen, 4:3 as the real one
+@@ -91,7 +91,7 @@
+ 		s.reveal(page)
+ 	}
+ 	done := make(chan []uint32, 1)
+-	go func() { done <- ready() }()
++	go func() { f := ready(); time.Sleep(1700 * time.Millisecond); done <- f }() // about what the Brick takes
+ 	var first []uint32
+ 	for on := false; first == nil; on = !on {
+ 		select {
+--- a/lights.go
++++ b/lights.go
+@@ -15,7 +15,7 @@
+ // The coloured lights: eight in the bar on top, one in each F key and two in each trigger.
+ // Music mode shows how loud the song is, in the colour of its album. Games mode is terminal green.
+ 
+-var ledDir = "/sys/class/led_anim"
++var ledDir = "led"
+ 
+ const (
+ 	ledBar  = 8  // the first eight, from left to right
+--- a/main.go
++++ b/main.go
+@@ -550,6 +550,7 @@
+ }
+ 
+ func (s *screen) reveal(page int) {
++	defer func() { d := time.Since(demoStart); time.Sleep(time.Second/fps - d%(time.Second/fps) + 3*time.Millisecond) }() // the pace of the real screen
+ 	if s.isle != nil && s.isle.alive {
+ 		s.lay(page)
+ 	}
+@@ -711,7 +712,7 @@
+ 
+ const sideSwitch = "Side switch: games or music"
+ 
+-func sideSwitchOn() bool { return readStr("/sys/class/gpio/gpio243/value") == "1" }
++func sideSwitchOn() bool { return demoMusic }
+ 
+ // why the Brick goes to rest
+ const (
+@@ -807,9 +808,9 @@
+ 	if !exists(emu) || !exists(full) {
+ 		return false
+ 	}
+-	os.WriteFile("/tmp/resume_slot.txt", []byte(slot), 0o644)
++	os.WriteFile("out/tmp-resume_slot.txt", []byte(slot), 0o644)
+ 	exec.Command("gametimectl.elf", "start", full).Run()
+-	return os.WriteFile("/tmp/next", []byte(quote(emu)+" "+quote(full)), 0o644) == nil
++	return os.WriteFile("out/tmp-next", []byte(quote(emu)+" "+quote(full)), 0o644) == nil
+ }
+ 
+ func addRecent(g game) {
+@@ -824,8 +825,8 @@
+ }
+ 
+ const (
+-	startedFile = "/tmp/pick_started" // "<unix time>\t<rom>", gone after a power cycle
+-	placeFile   = "/tmp/pick_place"   // "<shelf>\t<rom>" when a game was started from a shelf
++	startedFile = "out/tmp-pick_started" // "<unix time>\t<rom>", gone after a power cycle
++	placeFile   = "out/tmp-pick_place"   // "<shelf>\t<rom>" when a game was started from a shelf
+ )
+ 
+ func writeFrame(file string, fr []uint32, over string, song func() nowSong) {
+@@ -854,6 +855,11 @@
+ }
+ 
+ func main() {
++	if len(os.Args) > 1 && os.Args[1] == "-pour" {
++		pour(os.Stdin)
++		return
++	}
++
+ 	shot := flag.String("shot", "", "write one card to this PNG and exit")
+ 	card := flag.Int("card", 0, "which game to draw with -shot")
+ 	shelfShot := flag.String("shelf", "", "with -shot: draw this shelf instead, -card places along it")
+@@ -872,9 +878,7 @@
+ 	clockShot := flag.Bool("clock", false, "with -shot: the clock; with -music it is that look and song")
+ 	flag.Parse()
+ 	root = *rootFlag
+-	if *shot != "" {
+-		previewStatus = &status{*pct, *charging, *blue}
+-	}
++	previewStatus = &status{*pct, *charging, *blue}
+ 
+ 	ttf, _ = opentype.Parse(gomonobold.TTF)
+ 
+@@ -980,7 +984,6 @@
+ 		if os.WriteFile(statePath+".new", b, 0o644) == nil {
+ 			os.Rename(statePath+".new", statePath)
+ 		}
+-		syscall.Sync()
+ 	}
+ 
+ 	// Coming back from a game: note how long it lasted.
+@@ -1003,27 +1006,23 @@
+ 	auto := filepath.Join(root, ".userdata/shared/.minui/auto_resume.txt")
+ 	if rom := strings.TrimPrefix(readStr(auto), "/Roms/"); rom != "" {
+ 		os.Remove(auto)
+-		syscall.Sync()
+ 		if strings.Contains(rom, "/") && queue(rom, "9") {
+-			os.Exit(exitPlay)
++			return
+ 		}
+ 	}
+ 
+-	scr, err := openScreen()
++	scr, err := demoScreen(), error(nil)
+ 	if err != nil {
+ 		os.Exit(exitAllGames)
+ 	}
+ 	ch := make(chan event, 64)
+-	go readEvents("/dev/input/event3", ch) // buttons
+-	go readEvents("/dev/input/event1", ch) // power
+-	go readEvents("/dev/input/event0", ch) // volume
+-	go watchCable(ch)                      // earphones on the USB-C port
++	go demo(scr, ch)
+ 	in := &input{ch: ch, last: time.Now(), music: sideSwitchOn()}
+ 	songs := &player{}
+ 	var box *jukebox
+ 	inMenu := false
+ 	glows := newLights()
+-	songs.heard = glows.hear
++	songs.heard = func(b []byte, w time.Duration) { demoHear(b, w); glows.hear(b, w) }
+ 	scr.isle = &island{ch: ch, song: func() nowSong { return box.nowSong() }}
+ 	in.tick = func(now time.Time) time.Duration {
+ 		is := scr.isle
+@@ -1124,7 +1123,7 @@
+ 
+ 	// menu opens on the TrimUI button. place is where to come back to after Settings.
+ 	next := func(cmd string) {
+-		os.WriteFile("/tmp/next", []byte(cmd), 0o644)
++		os.WriteFile("out/tmp-next", []byte(cmd), 0o644)
+ 		leave(exitPlay)
+ 	}
+ 	nextSettings := "'" + filepath.Join(root, "Tools/tg5040/Settings.pak/launch.sh") + "'"
+--- a/music.go
++++ b/music.go
+@@ -299,7 +299,7 @@
+ 	}
+ 	defer w.Close()
+ 	syscall.Syscall(syscall.SYS_FCNTL, w.Fd(), 1031, 16384) // F_SETPIPE_SZ: a short queue keeps the clock honest
+-	out := exec.Command("aplay", "-q", "-t", "raw", "-f", "S16_LE", "-r", "48000", "-c", "2")
++	out := exec.Command(os.Args[0], "-pour")
+ 	out.Stdin = r
+ 	ok := p.own(run, out)
+ 	r.Close()
+@@ -323,8 +323,7 @@
+ 		}
+ 		t, from := p.queue[p.at], max(p.pos, 0)
+ 		p.mu.Unlock()
+-		dec := exec.Command("ffmpeg", "-nostdin", "-v", "error", "-ss", fmt.Sprintf("%.2f", from), "-i", t.path,
+-			"-vn", "-af", tune.filter(), "-f", "s16le", "-ar", "48000", "-ac", "2", "-")
++		dec := exec.Command("tail", "-c", fmt.Sprintf("+%d", int(from*48000)*4%(bytesPerSec*60)+1), fmt.Sprintf("out/m%d.pcm", t.num%3))
+ 		pcm, _ := dec.StdoutPipe()
+ 		if !p.own(run, dec) {
+ 			return
+--- a/phones.go
++++ b/phones.go
+@@ -11,7 +11,7 @@
+ 
+ // Bluetooth headphones: letting go of them when nothing plays, and getting them back on play.
+ 
+-const phonesFile = "/tmp/pick_headphones" // "<address>\t<name>" of the last ones used, gone after a power cycle
++const phonesFile = "out/tmp-pick_headphones" // "<address>\t<name>" of the last ones used, gone after a power cycle
+ 
+ var address = regexp.MustCompile(`(?:[0-9A-F]{2}:){5}[0-9A-F]{2}`)
+ 

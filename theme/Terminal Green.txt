@@ -1,0 +1,9 @@
+version=1
+name=Terminal Green
+color1=0x33E664FF
+color2=0x0B3D1CFF
+color3=0x06240FFF
+color4=0x33E664FF
+color5=0x000803FF
+color6=0x8CFFAAFF
+color7=0x000803FF

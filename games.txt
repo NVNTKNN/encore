@@ -1,0 +1,104 @@
+# genre|path under Roms|title|one line
+Racing|Sony PlayStation Portable (PSP)/Gran Turismo (Korea) (En,Zh,Ko).iso|Gran Turismo|One race, one new car.
+Racing|Sony PlayStation Portable (PSP)/Ridge Racer.cso|Ridge Racer|Hold the drift, hit the nitrous. A race takes about three minutes.
+Racing|Sony PlayStation (PS)/R4 Ridge Racer Type 4.PBP|R4: Ridge Racer Type 4|Night races, long drifts and a great soundtrack.
+Racing|Sony PlayStation (PS)/Colin McRae Rally 2.PBP|Colin McRae Rally 2.0|Proper rally stages with a co-driver calling the corners.
+Racing|Sony PlayStation (PS)/Gran Turismo.PBP|Gran Turismo (1997)|The original. Buy a cheap used car and win your first cup.
+Racing|Nintendo DS (NDS)/Ridge Racer DS (USA, Europe).nds|Ridge Racer DS|Short arcade races you can finish in one sitting.
+Racing|Nintendo DS (NDS)/Need for Speed-Underground 2.nds|Need for Speed: Underground 2|Street races at night with cars you tune yourself.
+Racing|Nintendo 64 (N64)/Beetle Adventure Racing! (USA) (En,Fr,De).zip|Beetle Adventure Racing!|Huge tracks full of shortcuts. Better than its name.
+Racing|Nintendo 64 (N64)/F-Zero X (USA).zip|F-Zero X|Thirty racers on screen at frightening speed.
+Racing|Nintendo 64 (N64)/Mario Kart 64 (USA).z64|Mario Kart 64|One cup is four races. Start with the Mushroom Cup.
+Racing|Nintendo 64 (N64)/Wave Race 64 (USA) (Rev A).zip|Wave Race 64|Jet skis on real-feeling waves. Calm and hard to put down.
+Racing|Nintendo 64 (N64)/Wipeout 64 (USA).zip|Wipeout 64|Hover racing with weapons.
+Racing|Nintendo 64 (N64)/RR64 - Ridge Racer 64 (USA).zip|Ridge Racer 64|Simple rule: turn in, slide, keep your speed.
+Racing|Nintendo 64 (N64)/V-Rally Edition 99 (USA).zip|V-Rally Edition 99|The bigger version of the rally classic.
+Racing|Nintendo 64 (N64)/F-1 World Grand Prix (USA).zip|F-1 World Grand Prix|The 1997 F1 season. Try one short race.
+Racing|Nintendo 64 (N64)/Cruis n USA (USA) (Rev B).zip|Cruis'n USA|A silly arcade drive across America.
+Racing|Nintendo 64 (N64)/Extreme-G (USA).zip|Extreme-G|Futuristic bikes at ridiculous speed.
+Racing|Nintendo 64 (N64)/Micro Machines 64 Turbo (USA).zip|Micro Machines 64 Turbo|Tiny cars racing across the breakfast table.
+Racing|Nintendo 64 (N64)/Snowboard Kids (USA).zip|Snowboard Kids|Mario Kart, but downhill on snowboards.
+Racing|Game Boy Advance (GBA)/694 V-Rally 3.zip|V-Rally 3|Rally stages in your pocket. One more stage?
+Racing|Game Boy Advance (GBA)/582 Need For Speed Porsche Unleashed.zip|Need for Speed: Porsche Unleashed|Nothing but Porsches.
+Racing|Game Boy Advance (GBA)/683 Tokyo Xtreme Racer Advance.zip|Tokyo Xtreme Racer Advance|Flash your lights at a rival and race them on the highway.
+Racing|Game Boy Advance (GBA)/470 Colin McRae Rally 2.0.zip|Colin McRae Rally 2.0 (GBA)|Short rally stages against the clock.
+Racing|Game Boy Advance (GBA)/589 Sega Rally Championship.zip|Sega Rally Championship|Desert, forest, mountain. Beat the clock.
+Racing|Game Boy Advance (GBA)/236 GT Advanced 3 Pro Concept Racing.zip|GT Advance 3|Drift Japanese cars and unlock tuning parts.
+Racing|Game Boy Advance (GBA)/268 Racing Gears Advance.zip|Racing Gears Advance|Real cars with weapons fitted. Easy to enjoy.
+Racing|Game Boy Advance (GBA)/F-Zero - GP Legend (USA).gba|F-Zero: GP Legend|Very fast hover racing with a story mode.
+Racing|Game Boy Advance (GBA)/Mario Kart - Super Circuit (USA).zip|Mario Kart: Super Circuit|Four races, one cup, about ten minutes.
+Racing|Super Nintendo Entertainment System (SFC)/Super Mario Kart (USA).zip|Super Mario Kart|Where Mario Kart started.
+Racing|Super Nintendo (SFC)/F-Zero (USA).smc|F-Zero|Start with Mute City. The music alone is worth it.
+Racing|Sega Genesis (MD)/Rock n' Roll Racing (USA).zip|Rock n' Roll Racing|Cars, missiles and classic rock.
+Racing|Sega Genesis (MD)/Virtua Racing (USA).zip|Virtua Racing|Sega's blocky 3D arcade racer. Three tracks to learn.
+Racing|Sega Genesis (MD)/Top Gear 2 (USA).zip|Top Gear 2|Race around the world and upgrade your car.
+Racing|Nintendo Entertainment System (FC)/R.C. Pro-Am (USA).nes|R.C. Pro-Am|Remote-control cars. You will understand it in ten seconds.
+Racing|Game Boy (GB)/144 Micro Machines.gb|Micro Machines|Toy cars on a desk. Tiny and quick.
+Sport|Nintendo 64 (N64)/1080 Snowboarding (Japan, USA) (En,Ja).zip|1080 Snowboarding|One run down the mountain takes two minutes.
+Sport|Nintendo 64 (N64)/Tony Hawk s Pro Skater 2 (USA).zip|Tony Hawk's Pro Skater 2|Two-minute runs. Just one more, every time.
+Sport|Nintendo 64 (N64)/Pilotwings 64 (USA).zip|Pilotwings 64|Fly a hang glider around an island. Very relaxing.
+Sport|Game Boy Advance (GBA)/Jet Grind Radio (USA).zip|Jet Grind Radio|Skate, spray graffiti, run from the police.
+Sport|Sega Dreamcast (DC)/Virtua Tennis - Sega Professional Tennis (USA).chd|Virtua Tennis|Two buttons, and long rallies from the first minute.
+Sport|Arcade (FBN)/wjammers.zip|Windjammers|Frisbee crossed with air hockey.
+Sport|Atari Lynx (LYNX)/California Games (USA, Europe).zip|California Games|Surfing, BMX and footbag in short events.
+Sport|Nintendo Entertainment System (FC)/Punch-Out!! (USA).nes|Punch-Out!!|Learn each boxer's tell, then knock them out.
+Fighting|Sega Dreamcast (DC)/SoulCalibur (USA).chd|SoulCalibur|Sword fights that look good even if you press anything.
+Fighting|Sega Dreamcast (DC)/Power Stone 2 (USA).chd|Power Stone 2|Chaotic brawls where you throw the furniture.
+Fighting|Sony PlayStation (PS)/Tekken 3 (USA).chd|Tekken 3|Pick Eddy, press the kick buttons, win.
+Fighting|Sony PlayStation Portable (PSP)/Tekken 6.iso|Tekken 6|A few quick fights on the go.
+Fighting|Arcade (FBN)/sf2.zip|Street Fighter II|The one everybody knows.
+Fighting|Arcade (FBN)/garou.zip|Garou: Mark of the Wolves|One of the best-looking 2D fighters ever drawn.
+Fighting|Arcade (FBN)/mvsc.zip|Marvel vs. Capcom|Spider-Man and Ryu on one team. Loud and fast.
+Action|Sega Genesis (MD)/Streets of Rage 2.zip|Streets of Rage 2|Walk right, hit people, enjoy the music.
+Action|Arcade (FBN)/dino.zip|Cadillacs and Dinosaurs|A brawler with dinosaurs and a car you can drive.
+Action|Arcade (FBN)/ddsom.zip|D&D: Shadow over Mystara|Fantasy brawler with loot and branching paths.
+Action|Arcade (FBN)/ffight.zip|Final Fight|A mayor cleans up his city with his fists.
+Action|Arcade (FBN)/mslug3.zip|Metal Slug 3|Tanks, zombies and brilliant animation.
+Action|Arcade (FBN)/mslugx.zip|Metal Slug X|Run, shoot, rescue. Easy to pick up.
+Action|Sega Genesis (MD)/Gunstar Heroes (USA).zip|Gunstar Heroes|Non-stop shooting with a new boss every few minutes.
+Action|Sega Genesis (MD)/Contra - Hard Corps (USA, Korea).zip|Contra: Hard Corps|Hard, loud and very good.
+Action|Super Nintendo (SFC)/Contra III - The Alien Wars (USA).smc|Contra III: The Alien Wars|Climb missiles while firing two guns.
+Action|Sega Genesis (MD)/Comix Zone.zip|Comix Zone|You fight your way through the panels of a comic.
+Action|Sony PlayStation Portable (PSP)/God of War  Chains of Olympus.iso|God of War: Chains of Olympus|Big fights from the very first scene.
+Action|Sony PlayStation Portable (PSP)/Grand Theft Auto - Vice City Stories (US).iso|GTA: Vice City Stories|Do a mission, or just drive around with the radio on.
+Action|Sony PlayStation Portable (PSP)/Metal Gear Solid - Peace Walker (Europe).iso|Metal Gear Solid: Peace Walker|Sneaking missions made for short sessions.
+Action|Nintendo 64 (N64)/GoldenEye 007 (USA).z64|GoldenEye 007|Start with the Dam. Mission one still holds up.
+Action|Nintendo 64 (N64)/Star Fox 64 (USA) (Rev A).zip|Star Fox 64|A full run takes about an hour. A level takes five minutes.
+Action|Nintendo 64 (N64)/Blast Corps (USA) (Rev A).zip|Blast Corps|Knock down buildings before the truck reaches them.
+Action|Sega Dreamcast (DC)/Ikaruga (Japan).chd|Ikaruga|Switch colour, absorb bullets, survive.
+Platform|Super Nintendo Entertainment System (SFC)/Super Mario World (USA).zip|Super Mario World|One level at a time, with Yoshi.
+Platform|Super Nintendo Entertainment System (SFC)/Donkey Kong Country (USA) (Rev 2).zip|Donkey Kong Country|Mine carts, barrels and lovely music.
+Platform|Super Nintendo Entertainment System (SFC)/037 Yoshi's Island.zip|Yoshi's Island|Looks like a crayon drawing. Gentle to start.
+Platform|Super Nintendo (SFC)/Mega Man X (USA).smc|Mega Man X|The first stage teaches you everything without a word.
+Platform|Super Nintendo (SFC)/Kirby Super Star (USA).smc|Kirby Super Star|Several small games in one. Easy and cheerful.
+Platform|Sega Genesis (MD)/Sonic the Hedgehog 2.zip|Sonic the Hedgehog 2|Run right. Go fast.
+Platform|Sega Genesis (MD)/Aladdin (USA).zip|Aladdin|Plays like the film.
+Platform|Nintendo Entertainment System (FC)/Super Mario Bros. 3 (USA) (Rev 1).zip|Super Mario Bros. 3|Short levels and a new surprise in each.
+Platform|Nintendo Entertainment System (FC)/DuckTales (USA).nes|DuckTales|Bounce on a cane, collect treasure. Try the Moon.
+Platform|Nintendo 64 (N64)/Banjo-Kazooie (USA) (Rev 1).z64|Banjo-Kazooie|A bear, a bird and a world full of things to find.
+Platform|Game Boy Advance (GBA)/060 Wario Land 4.zip|Wario Land 4|Get in, grab the treasure, then race back out.
+Platform|Game Boy Advance (GBA)/033 Rayman Advance.zip|Rayman Advance|Beautiful, and tougher than it looks.
+Platform|Game Boy (GB)/Super Mario Land 2 - 6 Golden Coins (USA, Europe) (Rev 2).zip|Super Mario Land 2|Play the worlds in any order you like.
+Adventure|Game Boy Advance (GBA)/Zelda - The Minish Cap.zip|Zelda: The Minish Cap|Shrink down and explore. A good first Zelda.
+Adventure|Super Nintendo Entertainment System (SFC)/Legend of Zelda, The - A Link to the Past (USA).smc|Zelda: A Link to the Past|It starts on a rainy night with a voice in your head.
+Adventure|Game Boy (GB)/Zelda - Link's Awakening.gb|Zelda: Link's Awakening|A small, strange island. Perfect for short sessions.
+Adventure|Nintendo 64 (N64)/Legend of Zelda, The - Ocarina of Time (USA) (Rev 2).z64|Zelda: Ocarina of Time|For an evening when you have an hour.
+Adventure|Super Nintendo (SFC)/Super Metroid.zip|Super Metroid|Alone on a quiet planet.
+Adventure|Game Boy Advance (GBA)/Metroid Fusion (USA, Australia).gba|Metroid Fusion|A tense space station that tells you where to go next.
+Adventure|Game Boy Advance (GBA)/Metroid - Zero Mission (USA).gba|Metroid: Zero Mission|The easiest way into Metroid.
+Adventure|Game Boy Advance (GBA)/Castlevania - Aria of Sorrow (USA).gba|Castlevania: Aria of Sorrow|Every monster can give you its power.
+Adventure|Sony PlayStation (PS)/Castlevania - Symphony of the Night (USA).chd|Castlevania: Symphony of the Night|Explore Dracula's castle at your own pace.
+Strategy|Game Boy Advance (GBA)/Advance Wars (USA) (Rev 1).gba|Advance Wars|If you like Civilization, try this. One battle per sitting.
+Strategy|Game Boy Advance (GBA)/Fire Emblem - The Sacred Stones.zip|Fire Emblem: The Sacred Stones|Chess with characters you care about.
+Strategy|Game Boy Advance (GBA)/Final Fantasy Tactics Advance.zip|Final Fantasy Tactics Advance|Snowball fight first, then the real battles.
+Strategy|Sony PlayStation Portable (PSP)/Final Fantasy Tactics - The War of the Lions (Europe).iso|Final Fantasy Tactics|Slow, clever battles and a dark story.
+Strategy|Sega Genesis (MD)/Shining Force II (USA).zip|Shining Force II|Friendly turn-based battles.
+RPG|Game Boy Advance (GBA)/Mario & Luigi - Superstar Saga (USA).zip|Mario & Luigi: Superstar Saga|Funny, and the fights are about timing.
+RPG|Game Boy Advance (GBA)/Pokemon - Emerald Version (USA, Europe).zip|Pokemon Emerald|Pick a starter. You know the rest.
+RPG|Game Boy Advance (GBA)/Golden Sun.zip|Golden Sun|Magic you also use to solve puzzles.
+RPG|Super Nintendo (SFC)/Chrono Trigger.zip|Chrono Trigger|Time travel, and no filler. It begins at a fair.
+RPG|Super Nintendo Entertainment System (SFC)/EarthBound (USA).smc|EarthBound|An odd, warm story about kids and aliens.
+Puzzle|Game Boy (GB)/Full Collection/Tetris (World) (Rev A).zip|Tetris|Five minutes. You already know how.
+Puzzle|Nintendo 64 (N64)/Tetrisphere (USA).zip|Tetrisphere|Tetris wrapped around a ball.
+Puzzle|PC Engine (PCE)/Devil's Crush (USA).zip|Devil's Crush|Spooky pinball. Great for ten minutes.
+Puzzle|Sony PlayStation Portable (PSP)/Pac-Man Championship Edition (USA).iso|Pac-Man Championship Edition|Pac-Man against a timer. Very addictive.
