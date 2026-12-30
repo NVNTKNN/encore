@@ -21,7 +21,7 @@ button.off{background:#dbe8f1;color:#18344f}
 <div id="found"></div>
 <div id="start">
 <h2>On the Brick</h2><div id="have"></div>
-<h2>Informative shows</h2><div id="good"></div>
+<h2>Recommended</h2><div id="good"></div>
 <h2>Popular where you are</h2><div id="top">Loading...</div>
 </div>
 <script>
@@ -32,22 +32,7 @@ const zones={IN:"Kolkata Calcutta",GB:"London",IE:"Dublin",DE:"Berlin",FR:"Paris
 AU:"Sydney Melbourne Brisbane Perth Adelaide",NZ:"Auckland",CA:"Toronto Vancouver Edmonton Winnipeg Halifax",US:"New_York Chicago Denver Los_Angeles Phoenix Detroit",BR:"Sao_Paulo",MX:"Mexico_City",ZA:"Johannesburg"}
 let country="";try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone.split("/").pop()
  country=Object.keys(zones).find(c=>zones[c].split(" ").includes(z))||new Intl.Locale(navigator.language).region||""}catch{}
-const good=[
-["Daybreak","The Ken","Weekdays, 13 min. One Indian business story","https://feeds.transistor.fm/daybreak-3e66db67-ddb3-4cd3-9ba9-460bd586dcbb"],
-["Finshots Daily","Finshots","Most days, 8 min. Finance in plain English","https://anchor.fm/s/37a76020/podcast/rss"],
-["The Core Report","The Core","Most days, 30 min. Indian business and economy","https://anchor.fm/s/faf1e050/podcast/rss"],
-["The Indicator from Planet Money","NPR","Weekdays, 9 min. One idea from the economy","https://feeds.npr.org/510325/podcast.xml"],
-["Planet Money","NPR","Twice a week, 29 min. The economy as stories","https://feeds.npr.org/510289/podcast.xml"],
-["The Economics of Everyday Things","Freakonomics Network","Twice a week, 19 min. What ordinary things cost, and why","https://feeds.simplecast.com/ob9OSBIN"],
-["Unhedged","Financial Times","Twice a week, 21 min. What markets are doing","https://feeds.acast.com/public/shows/6478a825654260001190a7cb"],
-["The Story of Money","Financial Times","Weekly, 41 min. The history of finance","https://feeds.acast.com/public/shows/6a13c15d-181a-4a2e-a662-739d0e7f731a"],
-["Business Breakdowns","Colossus","Now and then, 54 min. How one company works","https://feeds.megaphone.fm/breakdowns"],
-["Acquired","Ben Gilbert and David Rosenthal","Now and then, 3 hours. How great companies were built","https://feeds.transistor.fm/acquired"],
-["Complex Systems","Patrick McKenzie","Most weeks, 49 min. How finance and infrastructure work","https://feeds.transistor.fm/complex-systems-with-patrick-mckenzie-patio11"],
-["Ideas of India","Mercatus Center","Every two weeks, 79 min. Scholars on India","https://rss.libsyn.com/shows/288629/destinations/2249435.xml"],
-["Grand Tamasha","Carnegie Endowment","Weekly, 50 min. Indian politics and economics","https://feeds.simplecast.com/dJuLIw5J"],
-["All Things Policy","Takshashila Institution","Weekdays, 34 min. Policy and technology","https://anchor.fm/s/f4c5dde4/podcast/rss"],
-].map(([title,by,note,feed])=>({title,by,note,feed}))
+let good=[]
 const words=s=>s.normalize("NFKD").replace(/[\u0300-\u036f'’]/g,"").toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean)
 function apart(a,b){let p=[],r=Array.from({length:b.length+1},(_,i)=>i) // letters wrong, missing, extra or swapped
  for(let i=1;i<=a.length;i++){const n=[i];for(let j=1;j<=b.length;j++){n[j]=Math.min(r[j]+1,n[j-1]+1,r[j-1]+(a[i-1]!=b[j-1]))
@@ -69,7 +54,7 @@ const adder=s=>row(s,on(s)?"Added":"Add",on(s),async k=>{if(k.textContent!="Add"
  try{await send("add",{title:s.title,by:s.by||"",feed:s.feed||"",id:s.id||"",country});k.textContent="Added";k.className="off";load()}
  catch{k.textContent="Add";$("say").textContent="That did not work. Try again."}})
 async function send(what,s){const r=await fetch(what,{method:"POST",body:new URLSearchParams(s)});if(!r.ok)throw 0}
-async function load(){try{have=await(await fetch("shows")).json()}catch{$("say").textContent=gone;return}
+async function load(){try{if(!good.length)good=await(await fetch("recommended")).json();have=await(await fetch("shows")).json()}catch{$("say").textContent=gone;return}
  $("have").replaceChildren(...have.map(s=>row(s,"Remove",true,async k=>{
   if(k.textContent=="Remove"){k.textContent="Sure?";return}
   try{await send("remove",{feed:s.feed});load()}catch{$("say").textContent=gone}})))

@@ -105,18 +105,19 @@ func (p *player) over(played bool) bool {
 
 // from is where the one that is up now begins, with the lock held.
 func (p *player) from() float64 {
+	p.noted = 0
 	if len(p.queue) == 0 || p.queue[p.at].ep == nil {
 		return 0
 	}
 	pods.mu.Lock()
 	defer pods.mu.Unlock()
 	if e := p.queue[p.at].ep; !e.Done {
-		return e.Pos
+		p.noted = e.Pos
 	}
-	return 0
+	return p.noted
 }
 
-// mark notes how far the episode that is on has got, with the lock held.
+// mark notes how far the episode that is on has got, if it moved, with the lock held.
 func (p *player) mark() {
 	if len(p.queue) == 0 || p.queue[p.at].ep == nil {
 		return
@@ -124,11 +125,23 @@ func (p *player) mark() {
 	pods.mu.Lock()
 	defer pods.mu.Unlock()
 	e, pos := p.queue[p.at].ep, max(p.pos, 0)
-	if e.Done && pos < 10 || !e.Done && math.Abs(pos-e.Pos) < 1 { // finished, or nothing new
+	if math.Abs(pos-p.noted) < 1 || e.Done && pos < 10 {
 		return
 	}
-	e.Pos, e.Done, e.At = pos, false, time.Now().Unix()
+	e.Pos, e.Done, e.At, p.noted = pos, false, time.Now().Unix(), pos
 	pods.dirty = true
+}
+
+// catchUp goes to where the episode was heard to elsewhere while it was paused here, with the lock held.
+func (p *player) catchUp() {
+	if len(p.queue) == 0 || p.queue[p.at].ep == nil {
+		return
+	}
+	pods.mu.Lock()
+	defer pods.mu.Unlock()
+	if e := p.queue[p.at].ep; !e.Done && math.Abs(e.Pos-p.noted) >= 1 {
+		p.pos, p.noted = e.Pos, e.Pos
+	}
 }
 
 func (p *player) note() {

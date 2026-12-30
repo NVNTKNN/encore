@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -54,7 +55,7 @@ func (j *jukebox) restock() {
 	now := rack{albums: j.shows(old.albums), at: min(old.at, max(len(old.albums)-1, 0))}
 	kept := false
 	for i, a := range now.albums {
-		if a == on {
+		if a == on || on != nil && on.tip != nil && a.show != nil && a.show.Feed == on.tip.Feed { // it was just added
 			now.at, kept = i, true
 		}
 	}
@@ -64,7 +65,7 @@ func (j *jukebox) restock() {
 		return
 	}
 	j.albums, j.at, j.pos = now.albums, now.at, j.pos+float64(now.at-old.at)
-	if !kept {
+	if !kept || now.albums[now.at] != on {
 		j.pageOf = -1
 		if j.view == viewSongs {
 			j.view = viewAlbums
@@ -79,7 +80,7 @@ func (j *jukebox) restock() {
 	}
 }
 
-// shows makes an album of every show, the same one as before if it had one.
+// shows makes an album of every show, the same one as before if it had one. Shows to try come last.
 func (j *jukebox) shows(old []*album) (out []*album) {
 	pods.mu.Lock()
 	var blank []*album
@@ -105,6 +106,27 @@ func (j *jukebox) shows(old []*album) (out []*album) {
 			}
 		}
 		a.tracks = ts
+		out = append(out, a)
+	}
+	for _, t := range recommended {
+		if slices.ContainsFunc(pods.shows, func(s *show) bool { return s.Feed == t.Feed || safeName(s.Title) == safeName(t.Title) }) {
+			continue
+		}
+		var a *album
+		for _, o := range old {
+			if o.tip == t {
+				a = o
+			}
+		}
+		if a == nil {
+			a = &album{tip: t, title: t.Title, artist: t.By, dir: t.dir()}
+		}
+		if here := exists(filepath.Join(a.dir, "cover.jpg")); a.pic == nil || here && a.year == "" {
+			if here {
+				a.year = "covered"
+			}
+			blank = append(blank, a)
+		}
 		out = append(out, a)
 	}
 	pods.mu.Unlock()
@@ -214,6 +236,11 @@ func (j *jukebox) drawShow() *image.RGBA {
 	copy(img.Pix, j.sky.Pix)
 	a := j.albums[j.at]
 	centred(img, aquaTitle, ink, W/2, 606, clip(aquaTitle, a.title, W-120))
+	if a.tip != nil {
+		centred(img, aquaBody, inkSoft, W/2, 648, clip(aquaBody, "Recommended:  "+a.tip.Note, W-80))
+		aquaHints(img, [][2]string{{"A", "add this show"}, {"Y", "music"}, {"L2", "search on your phone"}})
+		return img
+	}
 	line := podNews()
 	if line == "" {
 		here, open := 0, 0

@@ -76,6 +76,9 @@ type podcasts struct {
 	dirty    bool
 	on       func() *episode // the one in the player
 	saving   sync.Mutex
+	removed  []string // feeds that were taken off here, so that the computer does not bring them back
+	dressing bool
+	dressed  time.Time
 }
 
 var pods = &podcasts{}
@@ -84,10 +87,17 @@ func podDir() string { return filepath.Join(root, "Podcasts") }
 
 func podFile() string { return filepath.Join(root, ".userdata/shared/pick/podcasts.json") }
 
+func removedFile() string {
+	return filepath.Join(root, ".userdata/shared/pick/podcasts-removed.json")
+}
+
 func (p *podcasts) load() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.shows = nil
+	p.shows, p.removed = nil, nil
+	if b, err := os.ReadFile(removedFile()); err == nil {
+		json.Unmarshal(b, &p.removed)
+	}
 	if b, err := os.ReadFile(podFile()); err == nil {
 		json.Unmarshal(b, &p.shows)
 	}
@@ -111,11 +121,19 @@ func (p *podcasts) save() {
 	}
 	p.dirty = false
 	b, _ := json.Marshal(p.shows)
+	gone, _ := json.Marshal(p.removed)
 	p.mu.Unlock()
 	os.MkdirAll(filepath.Dir(podFile()), 0o755)
-	if os.WriteFile(podFile()+".new", b, 0o644) == nil {
-		os.Rename(podFile()+".new", podFile())
+	put(podFile(), b)
+	put(removedFile(), gone)
+}
+
+// put writes a file so that there is always a whole one.
+func put(name string, b []byte) error {
+	if err := os.WriteFile(name+".new", b, 0o644); err != nil {
+		return err
 	}
+	return os.Rename(name+".new", name)
 }
 
 // changed is for use with the lock held.
@@ -139,7 +157,9 @@ func (p *podcasts) watch(mark func()) {
 	for i := 0; ; i++ {
 		if st, err := os.Stat(appleFile()); err == nil && st.ModTime() != seen {
 			seen = st.ModTime()
-			p.check()
+			if more := p.takeOver(); more && wifiNow() != "" {
+				p.check()
+			}
 		}
 		p.mu.Lock()
 		due := len(p.shows) > 0 && time.Since(p.checked) > checkAll && !p.checking
@@ -153,6 +173,28 @@ func (p *podcasts) watch(mark func()) {
 		}
 		time.Sleep(10 * time.Second)
 	}
+}
+
+// takeOver uses the computer's list without asking the shows. It says whether there are new ones.
+func (p *podcasts) takeOver() bool {
+	a, wifi := readApple(), wifiNow() != ""
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	before := len(p.shows)
+	for _, s := range a.Shows {
+		p.follow(s, false)
+	}
+	for _, s := range p.shows {
+		if a.apply(s.Episodes) {
+			p.changed()
+			for _, e := range s.newest() {
+				if wifi {
+					p.want(e, false)
+				}
+			}
+		}
+	}
+	return len(p.shows) > before
 }
 
 // check reads the computer's list, asks every show for its episodes and fetches the newest.
@@ -182,7 +224,7 @@ func (p *podcasts) checkOnce() {
 	apple := readApple()
 	p.mu.Lock()
 	for _, a := range apple.Shows {
-		p.follow(a)
+		p.follow(a, false)
 	}
 	shows := slices.Clone(p.shows)
 	for _, s := range shows {
@@ -238,8 +280,14 @@ func (p *podcasts) checkOnce() {
 	}
 }
 
-// follow adds a show, unless it is there. For use with the lock held.
-func (p *podcasts) follow(s show) {
+// follow adds a show, unless it is there, or was taken off and nobody asks for it here.
+// For use with the lock held.
+func (p *podcasts) follow(s show, asked bool) {
+	if asked {
+		p.removed = slices.DeleteFunc(p.removed, func(f string) bool { return f == s.Feed })
+	} else if slices.Contains(p.removed, s.Feed) {
+		return
+	}
 	if s.Title == "" || s.Feed == "" || slices.ContainsFunc(p.shows, func(o *show) bool {
 		return o.Feed == s.Feed || safeName(o.Title) == safeName(s.Title)
 	}) {
@@ -267,6 +315,7 @@ func (p *podcasts) drop(feed string) {
 		}
 		os.Remove(filepath.Join(s.dir(), "cover.jpg"))
 		os.Remove(s.dir()) // stays if there is something else in it
+		p.removed = append(p.removed, feed)
 		p.changed()
 		return
 	}
@@ -337,12 +386,13 @@ func readApple() (a apple) {
 }
 
 // apply takes over what was heard elsewhere, where that is newer.
-func (a apple) apply(es []*episode) {
+func (a apple) apply(es []*episode) (news bool) {
 	for _, e := range es {
 		if h, ok := a.Episodes[e.ID]; ok && h.At > e.At {
-			e.Pos, e.Done, e.At = h.Pos, h.Done, h.At
+			e.Pos, e.Done, e.At, news = h.Pos, h.Done, h.At, true
 		}
 	}
+	return
 }
 
 // ---- the web ----
@@ -581,6 +631,13 @@ func (p *podcasts) work() {
 		if s != nil {
 			for try := range 3 {
 				if err = p.get(s, e); err == nil || errors.Is(err, errFull) || errors.Is(err, errOther) {
+					break
+				}
+				p.mu.Lock()
+				dropped := !slices.Contains(p.wanted, e)
+				p.mu.Unlock()
+				if dropped { // its show was taken off
+					err = nil
 					break
 				}
 				fmt.Fprintln(os.Stderr, "podcasts:", e.Title, err)

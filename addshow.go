@@ -9,12 +9,17 @@ import (
 	"image"
 	"image/draw"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"rsc.io/qr"
 )
@@ -24,6 +29,68 @@ import (
 
 //go:embed addshow.html
 var addPage []byte
+
+// A few shows to start with. They also stand at the end of the podcast shelf.
+//
+//go:embed recommended.json
+var recommendedList []byte
+
+type tip struct {
+	ID    string `json:"id"` // Apple's number, to find the cover
+	Title string `json:"title"`
+	By    string `json:"by"`
+	Note  string `json:"note"`
+	Feed  string `json:"feed"`
+}
+
+func (t *tip) dir() string {
+	return filepath.Join(root, ".userdata/shared/pick/recommended", t.ID)
+}
+
+var recommended = func() (ts []*tip) {
+	if err := json.Unmarshal(recommendedList, &ts); err != nil {
+		panic(err)
+	}
+	return
+}()
+
+// dress fetches the covers of the recommended shows, the first time the shelf is looked at on Wi-Fi.
+func (p *podcasts) dress() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.dressing || time.Since(p.dressed) < time.Minute {
+		return
+	}
+	bare := map[string]*tip{}
+	for _, t := range recommended {
+		if !exists(filepath.Join(t.dir(), "cover.jpg")) {
+			bare[t.ID] = t
+		}
+	}
+	p.dressed = time.Now()
+	if len(bare) == 0 {
+		p.dressed = p.dressed.Add(24 * time.Hour)
+		return
+	}
+	p.dressing = true
+	go func() {
+		if wifiNow() != "" {
+			found, _ := askApple("lookup", url.Values{"id": {strings.Join(slices.Collect(maps.Keys(bare)), ",")}}, "")
+			for _, f := range found {
+				t := bare[f["id"]]
+				if t == nil || fetchCover(strings.Replace(f["art"], "100x100", "600x600", 1), filepath.Join(t.dir(), "cover.jpg")) != nil {
+					continue
+				}
+				p.mu.Lock()
+				p.news++
+				p.mu.Unlock()
+			}
+		}
+		p.mu.Lock()
+		p.dressing = false
+		p.mu.Unlock()
+	}()
+}
 
 type phonePage struct {
 	address string
@@ -78,6 +145,7 @@ func openPhonePage(ip string) *phonePage {
 		}
 		reply(w, found)
 	})
+	mux.HandleFunc("GET "+at+"recommended", func(w http.ResponseWriter, r *http.Request) { reply(w, recommended) })
 	mux.HandleFunc("GET "+at+"popular", func(w http.ResponseWriter, r *http.Request) { reply(w, popular(r.FormValue("country"))) })
 	mux.HandleFunc("POST "+at+"add", func(w http.ResponseWriter, r *http.Request) {
 		s := show{Title: strings.TrimSpace(r.FormValue("title")), By: r.FormValue("by"), Feed: strings.TrimSpace(r.FormValue("feed"))}
@@ -94,7 +162,7 @@ func openPhonePage(ip string) *phonePage {
 			return
 		}
 		pods.mu.Lock()
-		pods.follow(s)
+		pods.follow(s, true)
 		pods.mu.Unlock()
 		pods.check()
 	})
@@ -129,7 +197,10 @@ func askApple(what string, v url.Values, country string) (out []map[string]strin
 	}
 	defer end()
 	var a struct {
-		Results []struct{ CollectionName, ArtistName, FeedURL, ArtworkURL100 string }
+		Results []struct {
+			CollectionID                                       int
+			CollectionName, ArtistName, FeedURL, ArtworkURL100 string
+		}
 	}
 	if err := json.NewDecoder(io.LimitReader(body, 4<<20)).Decode(&a); err != nil {
 		return nil, err
@@ -137,7 +208,7 @@ func askApple(what string, v url.Values, country string) (out []map[string]strin
 	out = []map[string]string{}
 	for _, r := range a.Results {
 		if r.FeedURL != "" {
-			out = append(out, map[string]string{"title": r.CollectionName, "by": r.ArtistName, "feed": r.FeedURL, "art": r.ArtworkURL100})
+			out = append(out, map[string]string{"title": r.CollectionName, "by": r.ArtistName, "feed": r.FeedURL, "art": r.ArtworkURL100, "id": strconv.Itoa(r.CollectionID)})
 		}
 	}
 	return out, nil

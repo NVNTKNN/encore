@@ -31,6 +31,7 @@ type album struct {
 	dir, title, artist, year string
 	tracks                   []track
 	show                     *show // when it is one
+	tip                      *tip  // or a show to try
 	pic                      *image.RGBA
 	art                      *photo
 }
@@ -194,6 +195,7 @@ type player struct {
 	sounded bool // something could be played since the queue began
 	at      int
 	pos     float64
+	noted   float64 // the place in an episode that was last written down
 	playing bool
 	winding bool // a button is held: silent while pos moves
 	run     int  // goes up whenever the running stream should stop
@@ -232,8 +234,15 @@ func (p *player) play(q []track, at int) {
 	p.set(func() { p.put(q, at); p.playing = true })
 }
 
-func (p *player) toggle() { p.set(func() { p.playing = !p.playing && len(p.queue) > 0 }) }
-func (p *player) stop()   { p.set(func() { p.playing = false }) }
+func (p *player) toggle() {
+	p.set(func() {
+		if !p.playing {
+			p.catchUp()
+		}
+		p.playing = !p.playing && len(p.queue) > 0
+	})
+}
+func (p *player) stop() { p.set(func() { p.playing = false }) }
 
 func (p *player) skip(by int) {
 	p.set(func() {

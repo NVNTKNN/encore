@@ -21,7 +21,9 @@ import (
 func newsstand(t *testing.T) (at string, sound []byte, hold chan bool) {
 	strangerCard(t)
 	pods = &podcasts{}
-	t.Cleanup(func() { pods = &podcasts{} })
+	tips := recommended
+	recommended = nil
+	t.Cleanup(func() { pods, recommended = &podcasts{}, tips })
 	beep := filepath.Join(t.TempDir(), "beep.mp3")
 	if err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=20", beep).Run(); err != nil {
 		t.Skip("no ffmpeg")
@@ -78,7 +80,7 @@ func settle(t *testing.T) {
 
 func follow(title, feed string) {
 	pods.mu.Lock()
-	pods.follow(show{Title: title, Feed: feed})
+	pods.follow(show{Title: title, Feed: feed}, true)
 	pods.mu.Unlock()
 	pods.check()
 }
@@ -160,6 +162,71 @@ func TestDropWhileDownloading(t *testing.T) {
 	settle(t)
 	if fs, _ := filepath.Glob(podDir() + "/*"); len(fs) > 0 || len(pods.shows) > 0 {
 		t.Error("something stayed:", fs)
+	}
+}
+
+// The show goes at the moment its file is to be made.
+func TestDropBeforeTheFile(t *testing.T) {
+	newsstand(t)
+	e := &episode{ID: "x", URL: "http://127.0.0.1:1/x.mp3"}
+	pods.mu.Lock()
+	pods.shows = []*show{{Title: "Gone", Feed: "f", Episodes: []*episode{e}}}
+	pods.want(e, true)
+	pods.mu.Unlock()
+	pods.drop("f")
+	settle(t)
+	if pods.trouble != "" || e.failed {
+		t.Error("trouble about a show that was taken off:", pods.trouble)
+	}
+}
+
+func TestRecommended(t *testing.T) {
+	at, _, _ := newsstand(t)
+	recommended = []*tip{{ID: "1", Title: "Daily", Note: "n", Feed: at + "/daily"}, {ID: "2", Title: "Story", Feed: at + "/story"}}
+	j := &jukebox{shelf: shelfPods}
+	j.news = -1
+	j.restock()
+	if len(j.albums) != 2 || j.albums[0].tip == nil || len(j.albums[0].playable()) != 0 {
+		t.Fatal(len(j.albums))
+	}
+	j.at = 1
+	follow("Story", at+"/story")
+	settle(t)
+	j.restock()
+	if a := j.albums[j.at]; len(j.albums) != 2 || a.show == nil || a.title != "Story" || j.albums[1].tip == nil {
+		t.Error("the added show should be the one in front, and no longer be recommended")
+	}
+	pods.drop(at + "/story")
+	pods.mu.Lock()
+	pods.follow(show{Title: "Story", Feed: at + "/story"}, false) // the computer's list still has it
+	pods.mu.Unlock()
+	pods.save()
+	pods = &podcasts{}
+	pods.load()
+	pods.mu.Lock()
+	pods.follow(show{Title: "Story", Feed: at + "/story"}, false)
+	pods.mu.Unlock()
+	if len(pods.shows) != 0 {
+		t.Error("a show that was taken off came back")
+	}
+}
+
+func TestHeardElsewhere(t *testing.T) {
+	strangerCard(t)
+	pods = &podcasts{}
+	e := &episode{ID: "e", Pos: 10}
+	a := &album{show: &show{}}
+	a.tracks = []track{{path: "e", secs: 100, album: a, ep: e}}
+	p := &player{}
+	p.load(a.tracks, 0, 0)
+	e.Pos, e.At = 50, time.Now().Unix()
+	p.note()
+	if e.Pos != 50 {
+		t.Error("the paused player wrote its old place over the new one")
+	}
+	p.catchUp() // as play does
+	if p.pos != 50 {
+		t.Error("goes on at", p.pos)
 	}
 }
 

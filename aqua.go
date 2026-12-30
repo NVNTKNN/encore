@@ -770,6 +770,9 @@ func (j *jukebox) run(in *input, scr *screen) int {
 		}
 	}()
 	for {
+		if j.shelf == shelfPods {
+			pods.dress()
+		}
 		j.restock()
 		target := float64(j.at)
 		moving := j.view == viewAlbums && j.pos != target
@@ -965,6 +968,11 @@ func (j *jukebox) run(in *input, scr *screen) int {
 		case keyA:
 			if j.view == viewTape {
 				j.p.toggle()
+			} else if t := j.albums[j.at].tip; t != nil {
+				pods.mu.Lock()
+				pods.follow(show{Title: t.Title, By: t.By, Feed: t.Feed}, true)
+				pods.mu.Unlock()
+				pods.check()
 			} else if j.view == viewAlbums {
 				j.view, j.song = viewSongs, 0
 				if j.shelf == shelfPods {
