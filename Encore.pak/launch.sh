@@ -1,6 +1,7 @@
 #!/bin/sh
 # Shows one game at a time. Start leaves this loop and opens the normal NextUI menu.
 cd "$(dirname "$0")" || exit 0
+killall -9 show2.elf 2>/dev/null # after an update of NextUI its "Installing..." is still drawing
 
 while :; do
 	governor.sh auto

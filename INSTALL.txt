@@ -1,4 +1,4 @@
-ENCORE for the TrimUI Brick, with NextUI 6.14.0
+ENCORE for the TrimUI Brick, with NextUI 6.14.0 or 6.15.0
 
 INSTALL
 1. Put the Brick's card in your computer.

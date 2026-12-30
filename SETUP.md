@@ -38,7 +38,7 @@ NextUI is the system Encore runs on. It does the emulating.
 - Windows: [Rufus](https://rufus.ie), Boot selection **Non bootable**, Partition scheme **MBR**, File system **FAT32** or **exFAT**.
 
 **Copy NextUI.**
-1. Download **`NextUI-20260719-0-all.zip`** from [NextUI 6.14.0](https://github.com/LoveRetro/NextUI/releases/tag/v6.14.0). Take the one that ends in `-all`: it has the emulators for more systems and the Settings tool, which Encore uses.
+1. Download **`NextUI-20261013-0-all.zip`** from [NextUI 6.15.0](https://github.com/LoveRetro/NextUI/releases/tag/v6.15.0). Take the one that ends in `-all`: it has the emulators for more systems.
 2. Unpack it.
 3. Copy everything inside the unpacked folder to the card, not the folder itself.
 4. Leave **`MinUI.zip`** zipped.
@@ -46,11 +46,13 @@ NextUI is the system Encore runs on. It does the emulating.
 The card should now look like this:
 
 ```
-Bios/  Emus/  Overlays/  Roms/  Saves/  Shaders/  Tools/  trimui/
+Bios/  Emus/  Overlays/  Roms/  Saves/  Shaders/  Tools/  h700/  trimui/
 MinUI.zip  README.txt  and three files ending in .pakz
 ```
 
-> NextUI 6.15.0 is newer. The parts Encore uses are the same there, but Encore has not been tried on it yet.
+`h700` is for other devices and does no harm.
+
+> Encore was tried on NextUI 6.14.0 and 6.15.0. A newer one may work too.
 
 ## 3. Add Encore
 
@@ -125,6 +127,12 @@ From inside Encore, NextUI is always there: press the **TrimUI** button, then ch
 | **X** | | shuffle everything |
 | **TrimUI** | menu | menu |
 
+## Updating later
+
+**NextUI:** download the file that ends in `-base.zip`, unpack it, and copy only `MinUI.zip` to the card, still zipped. Turn the Brick on and wait: it takes about two minutes. Games, saves and Encore stay. Copy your `Saves` and `.userdata` folders to a computer first, to be safe.
+
+**Encore:** copy the two folders into `Tools/tg5040` again and replace the old ones. If Encore opens at power-on, get version 1.0.2 or newer before you update NextUI.
+
 ## If something is wrong
 
 | What you see | What to do |
@@ -134,9 +142,10 @@ From inside Encore, NextUI is always there: press the **TrimUI** button, then ch
 | Encore closes straight away | There are no games it can start. Check step 4 and the letters in brackets |
 | No sound in music | Step 6, part 3 |
 | "No music on the card yet" | Step 5: artist folder, then album folder |
+| "Installing..." stays on the screen after a NextUI update | Get Encore 1.0.2 or newer. Until then, restart once more |
 | The buttons do nothing with USB-C earphones in | Get Encore 1.0.1 or newer |
 | Anything else | [Open an issue](https://github.com/NVNTKNN/encore/issues) and add the file `.userdata/tg5040/logs/pick.txt` from the card |
 
 ## Where these steps come from
 
-Steps 1, 2 and 4 follow [TrimUI's firmware guide](https://github.com/trimui/firmware_brick/releases) and [NextUI's own documentation](https://nextui.loveretro.games/getting-started/installation/). If theirs and this page ever differ, trust theirs. Encore is developed on one Brick, with firmware 1.1.1 and NextUI 6.14.0. This page has not been followed from start to finish on a new one yet, so please open an issue if a step is unclear.
+Steps 1, 2 and 4 follow [TrimUI's firmware guide](https://github.com/trimui/firmware_brick/releases) and [NextUI's own documentation](https://nextui.loveretro.games/getting-started/installation/). If theirs and this page ever differ, trust theirs. Encore is developed on one Brick, with firmware 1.1.1 and NextUI 6.15.0. This page has not been followed from start to finish on a new one yet, so please open an issue if a step is unclear.

@@ -31,7 +31,7 @@ Encore turns a [TrimUI Brick](https://www.trimui.com) into a game console and a 
 
 **New Brick, or never installed anything on it? Follow [SETUP.md](SETUP.md)**, from an empty card to Encore at power-on.
 
-If you already have NextUI (tried on 6.14.0):
+If you already have NextUI (tried on 6.14.0 and 6.15.0):
 
 1. Download the zip from [Releases](https://github.com/NVNTKNN/encore/releases/latest) and unpack it.
 2. Copy `Encore.pak` and `Encore at Power-On.pak` into `Tools/tg5040` on the card. Copy the two folders in; do not replace `Tools` itself.
