@@ -122,7 +122,8 @@ From inside Encore, NextUI is always there: press the **TrimUI** button, then ch
 | **B** | back | back |
 | **Left / Right** | another game | albums; on the tape deck, 5 seconds back or on |
 | **L2 / R2** | genre or system | shuffle / loop: all, this song, off |
-| **L1 / R1** | jump, in the covers | previous / next song |
+| **L1 / R1** | jump, in the covers | previous / next album |
+| **Up / Down** | | previous / next song; in a list, move |
 | **Start** | browse the covers | play or pause |
 | **Select** | | the tape deck |
 | **X** | | shuffle everything |

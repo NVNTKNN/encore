@@ -18,6 +18,7 @@ Encore turns a [TrimUI Brick](https://www.trimui.com) into a game console and a 
 
 - Plays FLAC and MP3 from `Music/<artist>/<album (year)>/<NN - song>`, with `cover.jpg`, `.png` or `.bmp` in each album folder.
 - **Select** opens the tape deck. Tap **Left/Right** for 5 seconds, hold to wind, double-tap for the next song.
+- **Up/Down** on the tape deck is the previous or next song, **L1/R1** the previous or next album.
 - **L2** turns shuffle on or off, **R2** loops everything or just this song. **X** shuffles the whole card. They are remembered.
 - Bluetooth and Wi-Fi settings are inside, so the music keeps playing.
 - After a minute without a button, a dim clock.

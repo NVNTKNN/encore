@@ -6,6 +6,7 @@ import (
 	"image/color"
 	_ "image/jpeg"
 	"math"
+	"math/rand"
 	"os"
 	"path/filepath"
 	"strings"
@@ -614,7 +615,7 @@ func (j *jukebox) drawSongs() *image.RGBA {
 	if len(a.tracks) > listRows { // where in the list
 		scrollMark(img, image.Rect(989, 112+28, 993, 112+listRows*rowH+16-28), top, listRows, len(a.tracks))
 	}
-	aquaHints(img, [][2]string{{"A", "play"}, {"B", "albums"}, {"L1/R1", "skip"}, {"L2", "shuffle"}, {"R2", "loop"}, startHint(playing)})
+	aquaHints(img, [][2]string{{"A", "play"}, {"B", "albums"}, {"L1/R1", "album"}, {"L2", "shuffle"}, {"R2", "loop"}, startHint(playing)})
 	return img
 }
 
@@ -885,11 +886,9 @@ func (j *jukebox) run(in *input, scr *screen) int {
 				scr.isle.tell(n)
 			}
 		case keyL1:
-			j.push(-1)
-			j.p.skip(-1)
+			j.turnTo(-1)
 		case keyR1:
-			j.push(1)
-			j.p.skip(1)
+			j.turnTo(1)
 		case keyB:
 			if j.view == viewTape {
 				j.view = j.from
@@ -929,6 +928,21 @@ func (j *jukebox) run(in *input, scr *screen) int {
 			}
 		}
 	}
+}
+
+// turnTo puts on the album before or after the one that is on, round to the other end after the
+// last. What was paused stays paused.
+func (j *jukebox) turnTo(dir int) {
+	if t, _, _, loaded := j.p.now(); loaded {
+		j.at = indexAlbum(j.albums, t.album)
+	}
+	j.at = (j.at + dir + len(j.albums)) % len(j.albums)
+	j.song = 0
+	songs, first := j.albums[j.at].tracks, 0
+	if mixed, _ := j.p.modes(); mixed {
+		first = rand.Intn(len(songs))
+	}
+	j.p.load(songs, first, 0)
 }
 
 // toTape opens the cassette screen, if there is a song to show.

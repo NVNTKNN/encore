@@ -221,6 +221,35 @@ func TestPlayerSkips(t *testing.T) {
 	}
 }
 
+func TestTurnTo(t *testing.T) {
+	p, j := &player{}, &jukebox{}
+	for i := range 3 {
+		a := &album{}
+		a.tracks = []track{{path: fmt.Sprint(i, "a"), album: a}, {path: fmt.Sprint(i, "b"), album: a}}
+		j.albums = append(j.albums, a)
+	}
+	j.p = p
+	p.load(j.albums[1].tracks, 1, 30)
+	j.at = 0 // looking at another one
+	for _, want := range []string{"2a", "0a", "1a"} {
+		j.turnTo(1)
+		if on, pos, playing, _ := p.now(); on.path != want || pos != 0 || playing || j.albums[j.at] != on.album {
+			t.Fatal(on.path, want, pos, playing)
+		}
+	}
+	j.turnTo(-1)
+	j.turnTo(-1)
+	if on, _, _, _ := p.now(); on.path != "2a" {
+		t.Fatal(on.path)
+	}
+	p.shuffle = true
+	p.load(everySong(j.albums), 5, 0)
+	j.turnTo(1)
+	if on, _, _, _ := p.now(); on.album != j.albums[0] || len(p.queue) != 2 {
+		t.Fatal("should be one album again")
+	}
+}
+
 func TestOrder(t *testing.T) {
 	al := &album{}
 	for i := range 40 {
